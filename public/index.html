@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baby Shower · Vicente Ignacio Olave Alzamora</title>
+  <meta
+    name="description"
+    content="Invitación interactiva y lista de regalos en tiempo real para celebrar la pronta llegada de Vicente Ignacio Olave Alzamora."
+  />
+  <meta property="og:title" content="Baby Shower de Vicente Ignacio Olave Alzamora" />
+  <meta
+    property="og:description"
+    content="Abre tu invitación interactiva, confirma tu asistencia y elige tu regalo en tiempo real."
+  />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/invitation.css" />
+  <link rel="stylesheet" href="/css/registry.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body>
+  <!-- Capa global de globos interactivos -->
+  <div id="balloon-stage" class="balloon-stage" aria-hidden="true"></div>
+
+  <!-- Sobre interactivo de bienvenida (solo en vista de invitados) -->
+  <div id="envelope-overlay" class="envelope-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="envelope-heading">
+    <div class="envelope-stage">
+      <p class="envelope-kicker">Baby Shower · Invitación Especial</p>
+      <h2 id="envelope-heading" class="envelope-title">¡Un cielo celeste anuncia a Vicente Ignacio!</h2>
+
+      <button id="open-envelope-btn" class="envelope-card" type="button" aria-label="Abrir invitación de Vicente Ignacio">
+        <div class="envelope-body">
+          <div class="envelope-letter">
+            <span class="envelope-letter-name" data-bind="baby_short_name">Vicente Ignacio</span>
+            <span class="envelope-letter-sub">9 de enero 2027 · 16:30 hrs</span>
+          </div>
+          <div class="envelope-pocket"></div>
+          <div class="envelope-flap"></div>
+        </div>
+        <span class="wax-seal" aria-hidden="true">V·I</span>
+      </button>
+
+      <p class="envelope-hint">Toca el sello dorado para abrir y soltar los globos 🎈</p>
+      <button id="skip-to-gifts-btn" class="envelope-skip" type="button">
+        Ir directo a la lista de regalos →
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra de navegación superior -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/" id="brand-home-link" class="brand-mark">
+        <span class="brand-monogram" aria-hidden="true">V·I</span>
+        <span data-bind="baby_short_name">Vicente Ignacio</span>
+      </a>
+
+      <nav class="topbar-nav" aria-label="Navegación principal">
+        <a href="#invitacion" id="nav-invitacion" class="nav-link guest-only">Invitación</a>
+        <a href="#confirmar" id="nav-rsvp" class="nav-link guest-only nav-text-hide-sm">Confirmar</a>
+        <a href="#regalos" id="nav-regalos" class="nav-link guest-only">Regalos</a>
+        <button id="nav-my-reservation" class="nav-link guest-only" type="button">Mi Reserva</button>
+        <button id="nav-lullaby-btn" class="nav-link guest-only" type="button" title="Melodía de cuna">🎵 Música</button>
+        <a href="/admin" id="nav-admin-link" class="nav-link nav-link-admin" title="Panel de Administrador">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+          </svg>
+          <span class="nav-text-hide-sm">Admin</span>
+        </a>
+        <a href="/" id="nav-back-guest" class="nav-link admin-only hidden">← Ver Invitación</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- VISTA INVITADOS: Invitación Interactiva + RSVP + Lista de Regalos en Tiempo Real -->
+  <main id="guest-view">
+    <!-- 1. Invitación Interactiva -->
+    <section id="invitacion" class="invitation-section">
+      <div class="container-narrow">
+        <article class="stationery-card">
+          <div class="stationery-inner">
+            <p class="invitation-eyebrow">Invitación de Baby Shower</p>
+
+            <div class="bear-speech-wrap">
+              <div id="bear-speech" class="bear-speech">
+                👋 ¡Hola! Tócame para saludar o revienta los globos 🎈
+              </div>
+            </div>
+
+            <button id="interactive-bear-btn" type="button" class="interactive-bear-btn" aria-label="Tocar al osito para que salude">
+              <svg id="bear-svg" viewBox="0 0 340 240" class="bear-float" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <g class="cloud-drift-l">
+                  <line x1="68" y1="88" x2="88" y2="150" stroke="#7fb2d4" stroke-width="1.5" stroke-dasharray="2 2"/>
+                  <ellipse cx="64" cy="64" rx="18" ry="22" fill="#8bc3e8" stroke="#5392be" stroke-width="1.6"/>
+                  <ellipse cx="58" cy="56" rx="4.5" ry="7" transform="rotate(-18 58 56)" fill="#ffffff" opacity="0.55"/>
+                  <path d="M61 86l3 4 3-4h-6z" fill="#5392be"/>
+                </g>
+                <g class="cloud-drift-r">
+                  <line x1="274" y1="78" x2="252" y2="146" stroke="#c8a45c" stroke-width="1.5" stroke-dasharray="2 2"/>
+                  <ellipse cx="277" cy="54" rx="16" ry="20" fill="#b7dcf4" stroke="#6aa6d1" stroke-width="1.6"/>
+                  <ellipse cx="272" cy="47" rx="4" ry="6" transform="rotate(-15 272 47)" fill="#ffffff" opacity="0.6"/>
+                  <path d="M274 74l3 4 3-4h-6z" fill="#6aa6d1"/>
+                  <line x1="298" y1="106" x2="262" y2="152" stroke="#7fb2d4" stroke-width="1.3"/>
+                  <ellipse cx="300" cy="86" rx="13" ry="16" fill="#f3dfa7" stroke="#c69e50" stroke-width="1.5"/>
+                  <ellipse cx="296" cy="81" rx="3" ry="5" transform="rotate(-16 296 81)" fill="#ffffff" opacity="0.55"/>
+                </g>
+                <path d="M58 148c-17 0-30-12-30-27 0-13 10-24 23-26 7-19 26-33 48-33 20 0 38 11 46 27 6-3 12-4 19-4 24 0 43 17 45 39 13 2 23 13 23 26 0 15-13 26-29 26H58z" fill="#b8dcf3" opacity="0.72"/>
+                <path d="M214 150c-13 0-24-10-24-21 0-10 8-18 17-20 6-15 21-26 38-26 19 0 36 14 39 32 10 2 18 11 18 21 0 12-11 21-23 21h-65z" fill="#a6d2ef" opacity="0.62"/>
+                <path class="star-twinkle-1" d="M110 34l3 7 7.5.7-5.6 5 1.7 7.3-6.6-3.9-6.6 3.9 1.7-7.3-5.6-5 7.5-.7 3-7z" fill="#e5c171" stroke="#b99042" stroke-width="1.2"/>
+                <path class="star-twinkle-2" d="M236 32c-8 3-13 10-13 19 0 11 9 20 20 20 6 0 12-3 15-7-2.5 1-5 1.5-8 1.5-10 0-18-8-18-18 0-5.5 2-11 4-15.5z" fill="#ecd087" stroke="#bd9547" stroke-width="1.4"/>
+                <path class="star-twinkle-3" d="M40 108l2 4.6 5 .5-3.8 3.3 1.1 5-4.3-2.6-4.3 2.6 1.1-5-3.8-3.3 5-.5 2-4.6z" fill="#63a5d4"/>
+                <g>
+                  <ellipse cx="166" cy="148" rx="36" ry="32" fill="#e6d5bf" stroke="#967a60" stroke-width="2.2"/>
+                  <ellipse cx="166" cy="152" rx="22" ry="20" fill="#f5eadb"/>
+                  <ellipse cx="136" cy="168" rx="16" ry="12" transform="rotate(-18 136 168)" fill="#e0ccb4" stroke="#967a60" stroke-width="2.2"/>
+                  <ellipse cx="136" cy="169" rx="8.5" ry="6" transform="rotate(-18 136 169)" fill="#c9ae92"/>
+                  <ellipse cx="196" cy="168" rx="16" ry="12" transform="rotate(18 196 168)" fill="#e0ccb4" stroke="#967a60" stroke-width="2.2"/>
+                  <ellipse cx="196" cy="169" rx="8.5" ry="6" transform="rotate(18 196 169)" fill="#c9ae92"/>
+                  <ellipse cx="134" cy="144" rx="13" ry="9" transform="rotate(26 134 144)" fill="#e6d5bf" stroke="#967a60" stroke-width="2"/>
+                  <path d="M124 134l3.5 7.5 8.2.9-6 5.6 1.6 8.1-7.3-4.2-7.3 4.2 1.6-8.1-6-5.6 8.2-.9 3.5-7.5z" fill="#f7e2a4" stroke="#c39a4b" stroke-width="1.6"/>
+                  <g class="bear-wave-arm">
+                    <path d="M192 134c14-14 28-24 34-18 6 6-4 22-18 32-8 6-18 6-22-1-3-5 1-9 6-13z" fill="#e6d5bf" stroke="#967a60" stroke-width="2.2" stroke-linecap="round"/>
+                    <circle cx="222" cy="119" r="5" fill="#d3b89b" opacity="0.8"/>
+                    <path d="M235 104c4 3 6 7 6 12" stroke="#4a8fc2" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+                    <path d="M242 99c5 4 8 10 8 16" stroke="#78b3dc" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+                  </g>
+                  <g class="bear-head-group">
+                    <circle cx="136" cy="82" r="15" fill="#e0ccb4" stroke="#967a60" stroke-width="2.2"/>
+                    <circle cx="136" cy="82" r="7.5" fill="#f1e2cf"/>
+                    <circle cx="196" cy="82" r="15" fill="#e0ccb4" stroke="#967a60" stroke-width="2.2"/>
+                    <circle cx="196" cy="82" r="7.5" fill="#f1e2cf"/>
+                    <circle cx="166" cy="102" r="34" fill="#eddecb" stroke="#967a60" stroke-width="2.2"/>
+                    <path d="M140 78c8-18 44-18 52 0-12-6-40-6-52 0z" fill="#89c2e8" stroke="#4d8bb8" stroke-width="1.8"/>
+                    <circle cx="166" cy="60" r="6" fill="#ffffff" stroke="#78b3dc" stroke-width="1.6"/>
+                    <ellipse cx="166" cy="112" rx="13" ry="9.5" fill="#faf2e8"/>
+                    <ellipse cx="166" cy="108" rx="4.8" ry="3.2" fill="#634a38"/>
+                    <path d="M160 114c2.5 3.2 9.5 3.2 12 0" stroke="#634a38" stroke-width="2" stroke-linecap="round"/>
+                    <ellipse class="bear-eye" cx="152" cy="100" rx="3.2" ry="3.6" fill="#3f2f23"/>
+                    <circle cx="153.2" cy="98.8" r="1.1" fill="#ffffff"/>
+                    <ellipse class="bear-eye" cx="180" cy="100" rx="3.2" ry="3.6" fill="#3f2f23"/>
+                    <circle cx="181.2" cy="98.8" r="1.1" fill="#ffffff"/>
+                    <ellipse cx="143" cy="109" rx="6" ry="3.5" fill="#e7a5a0" opacity="0.6"/>
+                    <ellipse cx="189" cy="109" rx="6" ry="3.5" fill="#e7a5a0" opacity="0.6"/>
+                  </g>
+                  <path d="M156 133l10 5-10 5v-10zm20 0l-10 5 10 5v-10z" fill="#6fb0de" stroke="#3b7bab" stroke-width="1.5"/>
+                  <circle cx="166" cy="138" r="3.6" fill="#3b7bab"/>
+                </g>
+                <path d="M84 210c-20 0-36-13-36-28 0-14 11-26 26-28 7-12 20-19 36-19 9 0 16 2 24 6 8-4 19-6 31-6 13 0 25 3 34 9 7-3 14-5 22-5 16 0 30 9 35 20 15 2 27 14 27 27 0 15-15 24-33 24H84z" fill="#ffffff" stroke="#b5d8f0" stroke-width="2.2"/>
+              </svg>
+            </button>
+
+            <p class="invitation-subtitle">¡Viene en camino!</p>
+            <h1 class="invitation-baby-name" data-bind="baby_name">Vicente Ignacio Olave Alzamora</h1>
+
+            <div class="ornament-divider" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2l2.3 6.9L21 11.2l-6.7 2.3L12 20.5l-2.3-7L3 11.2l6.7-2.3L12 2z" />
+              </svg>
+            </div>
+
+            <p class="invitation-message" data-bind="welcome_message">
+              Una pequeña estrella celeste está por iluminar nuestras vidas. Queremos compartir contigo la alegría de esperar a nuestro amado Vicente Ignacio en una tarde llena de cariño, juegos y buenos deseos.
+            </p>
+
+            <div class="playful-controls">
+              <button type="button" id="release-balloons-btn" class="btn btn-secondary btn-sm">🎈 Soltar globos celestes</button>
+              <button type="button" id="wave-bear-btn" class="btn btn-secondary btn-sm">🧸 Hacer saludar al osito</button>
+              <button type="button" id="card-lullaby-btn" class="btn btn-secondary btn-sm">🎵 Melodía de cuna</button>
+            </div>
+
+            <!-- Cuenta regresiva -->
+            <div class="countdown-wrap" aria-label="Cuenta regresiva para el evento">
+              <p class="countdown-label" id="countdown-caption">Faltan para celebrar juntos</p>
+              <div class="countdown-grid">
+                <div class="countdown-unit">
+                  <span class="countdown-num" id="cd-days">--</span>
+                  <span class="countdown-name">Días</span>
+                </div>
+                <div class="countdown-unit">
+                  <span class="countdown-num" id="cd-hours">--</span>
+                  <span class="countdown-name">Horas</span>
+                </div>
+                <div class="countdown-unit">
+                  <span class="countdown-num" id="cd-mins">--</span>
+                  <span class="countdown-name">Min</span>
+                </div>
+                <div class="countdown-unit">
+                  <span class="countdown-num" id="cd-secs">--</span>
+                  <span class="countdown-name">Seg</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Detalles del evento -->
+            <div class="event-details-grid">
+              <div class="detail-item">
+                <div class="detail-label">Cuándo</div>
+                <div class="detail-value" id="event-date-formatted">Sábado, 9 de enero de 2027</div>
+                <div class="detail-sub" id="event-time-formatted">16:30 hrs</div>
+              </div>
+
+              <div class="detail-item">
+                <div class="detail-label">Dónde</div>
+                <div class="detail-value" data-bind="event_location_name">Francisco Puelma N°26, Providencia</div>
+                <div class="detail-sub" data-bind="event_address">Depto. 301, Torre 30 · Providencia</div>
+              </div>
+
+              <div class="detail-item">
+                <div class="detail-label">Detalles</div>
+                <div class="detail-value" data-bind="dress_code">Cómodo · Tonos suaves</div>
+                <div class="detail-sub" data-bind="rsvp_deadline">Confirma tu asistencia abajo</div>
+              </div>
+            </div>
+
+            <!-- Acciones de la invitación -->
+            <div class="invitation-actions">
+              <a href="#regalos" class="btn btn-primary" id="cta-see-gifts">
+                Ver lista de regalos
+              </a>
+              <a href="#confirmar" class="btn btn-gold" id="cta-rsvp">
+                Confirmar asistencia
+              </a>
+              <a
+                href="https://www.google.com/maps/search/?api=1&query=Francisco+Puelma+26,+Providencia,+Santiago,+Chile"
+                id="btn-open-maps"
+                class="btn btn-secondary"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Ver mapa
+              </a>
+              <a href="/api/calendar.ics" id="btn-add-calendar" class="btn btn-ghost">
+                Agendar (.ics)
+              </a>
+              <button type="button" id="btn-share-invite" class="btn btn-ghost">
+                Compartir
+              </button>
+            </div>
+
+            <p class="invitation-parents">
+              Con todo nuestro cariño, <span data-bind="parents_names">Lorena Alzamora &amp; Diego Olave</span>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 2. Confirmación de Asistencia (RSVP) -->
+    <section id="confirmar" class="rsvp-section">
+      <div class="container-narrow">
+        <div class="rsvp-card">
+          <div class="section-head-centered">
+            <p class="section-kicker">Confirmación de asistencia</p>
+            <h2 class="section-heading">¿Nos acompañas ese día?</h2>
+            <p class="section-sub">
+              Ingresa tu RUT para confirmar tu asistencia y dejar un mensajito de bienvenida para Vicente Ignacio.
+            </p>
+          </div>
+
+          <form id="rsvp-form" class="form-grid" novalidate>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="rsvp-rut">Tu RUT *</label>
+                <input
+                  id="rsvp-rut"
+                  name="rut"
+                  type="text"
+                  class="input"
+                  placeholder="Ej: 12.345.678-9"
+                  autocomplete="off"
+                  required
+                />
+                <div id="rsvp-rut-status" class="rut-status"></div>
+              </div>
+
+              <div class="field">
+                <label for="rsvp-name">Nombre completo *</label>
+                <input
+                  id="rsvp-name"
+                  name="guestName"
+                  type="text"
+                  class="input"
+                  placeholder="Ej: Camila Rojas"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>¿Podrás asistir?</label>
+              <div class="rsvp-choice-row">
+                <label class="rsvp-radio">
+                  <input type="radio" name="attending" value="yes" checked />
+                  <span>¡Sí, ahí estaré!</span>
+                </label>
+                <label class="rsvp-radio">
+                  <input type="radio" name="attending" value="no" />
+                  <span>No podré asistir</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="rsvp-attending-extra" class="form-grid-2">
+              <div class="field">
+                <label for="rsvp-companions">Acompañantes adicionales</label>
+                <select id="rsvp-companions" name="companions" class="select">
+                  <option value="0">Solo yo (0 acompañantes)</option>
+                  <option value="1">1 acompañante (2 personas)</option>
+                  <option value="2">2 acompañantes (3 personas)</option>
+                  <option value="3">3 acompañantes (4 personas)</option>
+                  <option value="4">4 acompañantes (5 personas)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="rsvp-dietary">Restricción alimentaria (opcional)</label>
+                <input
+                  id="rsvp-dietary"
+                  name="dietaryNotes"
+                  type="text"
+                  class="input"
+                  placeholder="Ej: vegetariano, sin gluten..."
+                />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="rsvp-message">Mensaje o deseo para Vicente Ignacio (opcional)</label>
+              <textarea
+                id="rsvp-message"
+                name="message"
+                class="textarea"
+                placeholder="Escribe unas palabras lindas para el bebé y su familia..."
+              ></textarea>
+            </div>
+
+            <div id="rsvp-feedback" class="hidden"></div>
+
+            <div>
+              <button type="submit" id="rsvp-submit-btn" class="btn btn-primary">
+                Guardar confirmación
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Lista de Regalos en Tiempo Real -->
+    <section id="regalos" class="registry-section">
+      <div class="container">
+        <div class="registry-banner">
+          <div>
+            <p class="section-kicker">Lista de regalos en tiempo real</p>
+            <h2 class="section-heading">Un cariñito para Vicente Ignacio</h2>
+            <p class="section-sub">
+              Tu presencia es nuestro mejor regalo. Si además deseas obsequiarle algo, elige un regalo disponible y asócialo con tu RUT: se marcará automáticamente como no disponible para que no se repitan.
+            </p>
+
+            <div class="live-sync-row">
+              <span id="live-indicator" class="live-indicator">
+                <span class="live-indicator-dot" aria-hidden="true"></span>
+                <span id="live-indicator-text">Conectado en tiempo real</span>
+              </span>
+              <button type="button" id="banner-my-reservation-btn" class="btn btn-secondary btn-sm">
+                Consultar mi reserva por RUT
+              </button>
+            </div>
+
+            <div class="registry-progress-wrap">
+              <div class="registry-progress-meta">
+                <span><strong id="stat-available">0</strong> disponibles</span>
+                <span><strong id="stat-reserved">0</strong> de <span id="stat-total">0</span> reservados</span>
+              </div>
+              <div class="progress-track" aria-hidden="true">
+                <div id="registry-progress-fill" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <img
+            src="/assets/balloon-sky.jpg"
+            alt="Osito viajando en globo aerostático celeste entre nubes y estrellas doradas"
+            class="registry-banner-art"
+            width="340"
+            height="191"
+          />
+        </div>
+
+        <!-- Barra de búsqueda y filtros -->
+        <div class="registry-toolbar">
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              id="gift-search-input"
+              type="search"
+              class="input"
+              placeholder="Buscar regalo (ej: pañales, bañera, coche...)"
+              aria-label="Buscar regalo"
+            />
+          </div>
+
+          <div class="toolbar-right">
+            <label class="toggle-available">
+              <input id="only-available-checkbox" type="checkbox" />
+              <span>Mostrar solo disponibles</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="category-pills" class="category-pills" role="tablist" aria-label="Categorías de regalos"></div>
+
+        <div id="gifts-grid" class="gifts-grid" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>Baby Shower de <strong data-bind="baby_name">Vicente Ignacio Olave Alzamora</strong></p>
+        <p>Lista actualizada en tiempo real · Los RUTs ingresados son privados y solo visibles para el administrador.</p>
+        <a href="/admin" id="footer-admin-link" class="footer-admin-link">
+          Acceso Administrador
+        </a>
+      </div>
+    </footer>
+  </main>
+
+  <!-- VISTA PANEL DE ADMINISTRADOR -->
+  <main id="admin-view" class="admin-view hidden">
+    <div class="container">
+      <!-- Pantalla de Login Admin -->
+      <section id="admin-login-section" class="admin-login-card">
+        <p class="section-kicker">Acceso privado</p>
+        <h1>Panel de Administrador</h1>
+        <p>Ingresa la contraseña para ver quién eligió cada regalo (con RUT), recibir alertas en vivo y editar la invitación.</p>
+
+        <form id="admin-login-form" class="form-grid" novalidate>
+          <div class="field" style="text-align: left;">
+            <label for="admin-password-input">Contraseña de administrador</label>
+            <input
+              id="admin-password-input"
+              type="password"
+              class="input"
+              placeholder="Ingresa tu contraseña"
+              required
+            />
+          </div>
+          <div id="admin-login-error" class="alert-box alert-error hidden"></div>
+          <button type="submit" id="admin-login-submit" class="btn btn-primary">
+            Ingresar al Panel
+          </button>
+        </form>
+      </section>
+
+      <!-- Workspace Admin Autenticado -->
+      <section id="admin-dashboard-section" class="hidden">
+        <div class="admin-header">
+          <div>
+            <p class="section-kicker">Panel de Administrador · Tiempo Real</p>
+            <h1>Baby Shower de <span data-bind="baby_short_name">Vicente Ignacio</span></h1>
+          </div>
+
+          <div class="admin-header-controls">
+            <span class="online-pill" title="Invitados conectados en este momento">
+              <span class="live-indicator-dot" aria-hidden="true"></span>
+              <span id="admin-guests-online">0</span> invitados en línea
+            </span>
+            <button type="button" id="admin-sound-toggle" class="btn btn-ghost btn-sm" title="Sonido de notificaciones">
+              Sonido: Activo
+            </button>
+            <button type="button" id="admin-browser-notif-btn" class="btn btn-ghost btn-sm" title="Notificaciones de escritorio">
+              Alertas navegador
+            </button>
+            <button type="button" id="admin-bell-btn" class="btn btn-secondary btn-sm bell-btn">
+              Notificaciones
+              <span id="admin-unread-badge" class="badge-count hidden">0</span>
+            </button>
+            <button type="button" id="admin-logout-btn" class="btn btn-danger btn-sm">
+              Cerrar sesión
+            </button>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="admin-kpis">
+          <div class="kpi-card">
+            <div class="kpi-label">Regalos Reservados</div>
+            <div class="kpi-value" id="kpi-reserved">0</div>
+            <div class="kpi-sub" id="kpi-reserved-sub">de 0 regalos totales</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Regalos Disponibles</div>
+            <div class="kpi-value" id="kpi-available">0</div>
+            <div class="kpi-sub" id="kpi-available-sub">Listos para elegir</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Asistentes Confirmados</div>
+            <div class="kpi-value" id="kpi-people">0</div>
+            <div class="kpi-sub" id="kpi-people-sub">0 familias confirmadas</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Alertas Sin Leer</div>
+            <div class="kpi-value" id="kpi-unread">0</div>
+            <div class="kpi-sub">Actualización instantánea</div>
+          </div>
+        </div>
+
+        <!-- Pestañas -->
+        <div class="admin-tabs" role="tablist">
+          <button type="button" class="admin-tab active" data-tab="notifications" id="tab-btn-notifications">
+            Notificaciones
+            <span id="tab-unread-pill" class="badge-count hidden">0</span>
+          </button>
+          <button type="button" class="admin-tab" data-tab="gifts" id="tab-btn-gifts">
+            Regalos y RUTs
+          </button>
+          <button type="button" class="admin-tab" data-tab="rsvps" id="tab-btn-rsvps">
+            Confirmados (RSVP)
+          </button>
+          <button type="button" class="admin-tab" data-tab="settings" id="tab-btn-settings">
+            Invitación y Ajustes
+          </button>
+        </div>
+
+        <!-- Tab 1: Notificaciones -->
+        <div id="admin-tab-notifications" class="admin-panel-box">
+          <div class="panel-toolbar">
+            <h2>Centro de Notificaciones en Vivo</h2>
+            <div class="panel-toolbar-actions">
+              <button type="button" id="admin-test-notif-btn" class="btn btn-secondary btn-sm">
+                Probar notificación
+              </button>
+              <button type="button" id="admin-read-all-btn" class="btn btn-ghost btn-sm">
+                Marcar todas leídas
+              </button>
+            </div>
+          </div>
+          <div id="admin-notifications-list" class="notif-list"></div>
+        </div>
+
+        <!-- Tab 2: Gestión de Regalos y RUTs -->
+        <div id="admin-tab-gifts" class="admin-panel-box hidden">
+          <div class="panel-toolbar">
+            <h2>Lista de Regalos y Reservas por RUT</h2>
+            <div class="panel-toolbar-actions">
+              <select id="admin-gift-filter" class="select" style="width: auto; padding: 7px 12px; font-size: 13px;">
+                <option value="all">Todos los estados</option>
+                <option value="reserved">Solo reservados</option>
+                <option value="available">Solo disponibles</option>
+              </select>
+              <a href="/api/admin/export/gifts.csv" class="btn btn-secondary btn-sm">
+                Exportar CSV
+              </a>
+              <button type="button" id="admin-add-gift-btn" class="btn btn-primary btn-sm">
+                + Nuevo regalo
+              </button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Regalo</th>
+                  <th>Estado</th>
+                  <th>RUT Invitado</th>
+                  <th>Invitado y Dedicatoria</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="admin-gifts-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 3: Confirmados RSVP -->
+        <div id="admin-tab-rsvps" class="admin-panel-box hidden">
+          <div class="panel-toolbar">
+            <h2>Invitados Confirmados (RSVP)</h2>
+            <div class="panel-toolbar-actions">
+              <a href="/api/admin/export/rsvps.csv" class="btn btn-secondary btn-sm">
+                Exportar CSV
+              </a>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>RUT</th>
+                  <th>Invitado</th>
+                  <th>Asiste</th>
+                  <th>Total Personas</th>
+                  <th>Notas / Mensaje</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="admin-rsvps-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 4: Invitación y Ajustes -->
+        <div id="admin-tab-settings" class="admin-panel-box hidden">
+          <div class="settings-grid">
+            <!-- Compartir invitación por WhatsApp -->
+            <div class="settings-card">
+              <h3>Compartir invitación a tus invitados</h3>
+              <p>Copia el mensaje listo para enviar por WhatsApp con el enlace directo a la invitación interactiva y la lista de regalos.</p>
+              <div id="admin-share-preview" class="share-box"></div>
+              <div class="panel-toolbar-actions">
+                <button type="button" id="admin-copy-share-btn" class="btn btn-primary btn-sm">
+                  Copiar texto + enlace
+                </button>
+                <button type="button" id="admin-copy-link-btn" class="btn btn-secondary btn-sm">
+                  Solo copiar enlace
+                </button>
+              </div>
+            </div>
+
+            <!-- Editor de Invitación y Reglas -->
+            <form id="admin-settings-form" class="settings-card form-grid">
+              <div>
+                <h3>Datos de la Invitación y Reglas</h3>
+                <p style="margin: 4px 0 0; font-size: 13.5px; color: var(--ink-500);">
+                  Los cambios se reflejan al instante en la invitación de todos tus invitados.
+                </p>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="set-baby-name">Nombre completo del bebé</label>
+                  <input id="set-baby-name" name="baby_name" type="text" class="input" required />
+                </div>
+                <div class="field">
+                  <label for="set-baby-short">Nombre corto (barra y sobre)</label>
+                  <input id="set-baby-short" name="baby_short_name" type="text" class="input" required />
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="set-parents">Firma de los papás / familia</label>
+                  <input id="set-parents" name="parents_names" type="text" class="input" />
+                </div>
+                <div class="field">
+                  <label for="set-dress">Vestimenta / Nota breve</label>
+                  <input id="set-dress" name="dress_code" type="text" class="input" />
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="set-date">Fecha del Baby Shower</label>
+                  <input id="set-date" name="event_date" type="date" class="input" required />
+                </div>
+                <div class="field">
+                  <label for="set-time">Hora</label>
+                  <input id="set-time" name="event_time" type="time" class="input" required />
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="set-location">Nombre del lugar</label>
+                  <input id="set-location" name="event_location_name" type="text" class="input" />
+                </div>
+                <div class="field">
+                  <label for="set-address">Dirección</label>
+                  <input id="set-address" name="event_address" type="text" class="input" />
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="set-maps">Enlace de Google Maps</label>
+                  <input id="set-maps" name="event_maps_url" type="url" class="input" placeholder="https://maps.google.com/..." />
+                </div>
+                <div class="field">
+                  <label for="set-rsvp-deadline">Nota sobre confirmación</label>
+                  <input id="set-rsvp-deadline" name="rsvp_deadline" type="text" class="input" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="set-welcome">Mensaje de la invitación</label>
+                <textarea id="set-welcome" name="welcome_message" class="textarea"></textarea>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="set-max-rut">Máximo de regalos por RUT</label>
+                  <select id="set-max-rut" name="max_gifts_per_rut" class="select">
+                    <option value="1">1 regalo por RUT (recomendado)</option>
+                    <option value="2">Hasta 2 regalos por RUT</option>
+                    <option value="3">Hasta 3 regalos por RUT</option>
+                    <option value="0">Sin límite por RUT</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="set-whatsapp">WhatsApp del administrador (opcional)</label>
+                  <input id="set-whatsapp" name="admin_whatsapp" type="text" class="input" placeholder="Ej: 56912345678" />
+                  <p class="field-hint">Si lo completas, el invitado verá un botón opcional para avisarte por WhatsApp al reservar.</p>
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="set-webhook">URL de notificación push al celular (ntfy.sh / Webhook)</label>
+                  <input
+                    id="set-webhook"
+                    name="notify_webhook_url"
+                    type="url"
+                    class="input"
+                    placeholder="https://ntfy.sh/babyshower-vicente-tuclave"
+                  />
+                  <p class="field-hint">Tip gratis: instala la app ntfy en tu celular, suscríbete a un nombre privado y pega aquí https://ntfy.sh/tu-nombre.</p>
+                </div>
+                <div class="field">
+                  <label for="set-email">Correo para notificaciones (con RESEND_API_KEY)</label>
+                  <input id="set-email" name="notify_email_to" type="email" class="input" placeholder="tu@correo.cl" />
+                  <p id="env-notify-hint" class="field-hint"></p>
+                </div>
+              </div>
+
+              <div id="admin-settings-feedback" class="hidden"></div>
+
+              <div>
+                <button type="submit" class="btn btn-primary">Guardar todos los cambios</button>
+              </div>
+            </form>
+
+            <!-- Cambio de contraseña -->
+            <form id="admin-password-form" class="settings-card form-grid">
+              <div>
+                <h3>Seguridad del Panel Administrador</h3>
+                <p style="margin: 4px 0 0; font-size: 13.5px; color: var(--ink-500);">
+                  Cambia la contraseña de acceso cuando quieras.
+                </p>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="pwd-current">Contraseña actual</label>
+                  <input id="pwd-current" type="password" class="input" required />
+                </div>
+                <div class="field">
+                  <label for="pwd-new">Nueva contraseña</label>
+                  <input id="pwd-new" type="password" class="input" minlength="4" required />
+                </div>
+              </div>
+              <div id="admin-password-feedback" class="hidden"></div>
+              <div>
+                <button type="submit" class="btn btn-secondary">Actualizar contraseña</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- MODAL: Reservar Regalo con RUT -->
+  <div id="reserve-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reserve-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="reserve-modal-title" class="modal-title">Reservar este regalo</h3>
+        <button type="button" class="modal-close" data-close-modal="reserve-modal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="reserve-form-step">
+        <div class="gift-preview-box">
+          <div class="gift-category" id="reserve-gift-category">Categoría</div>
+          <h4 id="reserve-gift-name">Nombre del regalo</h4>
+          <p id="reserve-gift-desc"></p>
+        </div>
+
+        <form id="reserve-form" class="form-grid" novalidate>
+          <input type="hidden" id="reserve-gift-id" />
+
+          <div class="field">
+            <label for="reserve-rut">Tu RUT * (se asociará a este regalo)</label>
+            <input
+              id="reserve-rut"
+              type="text"
+              class="input"
+              placeholder="Ej: 12.345.678-9"
+              autocomplete="off"
+              required
+            />
+            <div id="reserve-rut-status" class="rut-status"></div>
+          </div>
+
+          <div class="field">
+            <label for="reserve-name">Tu nombre completo *</label>
+            <input id="reserve-name" type="text" class="input" placeholder="Ej: Francisca Pérez" required />
+          </div>
+
+          <div class="field">
+            <label for="reserve-phone">Teléfono / WhatsApp (opcional)</label>
+            <input id="reserve-phone" type="tel" class="input" placeholder="Ej: +56 9 8765 4321" />
+          </div>
+
+          <div class="field">
+            <label for="reserve-message">Dedicatoria para Vicente Ignacio (opcional)</label>
+            <textarea
+              id="reserve-message"
+              class="textarea"
+              placeholder="Un mensajito con cariño que verán sus papás..."
+            ></textarea>
+          </div>
+
+          <div id="reserve-error" class="alert-box alert-error hidden"></div>
+
+          <div style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
+            <button type="button" class="btn btn-ghost" data-close-modal="reserve-modal">Cancelar</button>
+            <button type="submit" id="reserve-submit-btn" class="btn btn-primary">
+              Confirmar y reservar regalo
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div id="reserve-success-step" class="receipt-box hidden">
+        <div class="receipt-star" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2l2.6 6.8L22 9.8l-5.6 4.7 1.8 7.2L12 17.8l-6.2 3.9 1.8-7.2L2 9.8l7.4-1L12 2z" />
+          </svg>
+        </div>
+        <h4 class="modal-title" style="font-size: 30px; margin-bottom: 6px;">¡Muchas gracias!</h4>
+        <p style="margin: 0; color: var(--ink-500); font-size: 14.5px;">
+          Tu regalo ya quedó reservado y se actualizó en tiempo real como no disponible para los demás invitados.
+        </p>
+
+        <div class="receipt-details">
+          <div class="receipt-row">
+            <span>Regalo elegido</span>
+            <span id="receipt-gift-name">—</span>
+          </div>
+          <div class="receipt-row">
+            <span>Asociado al RUT</span>
+            <span id="receipt-rut" class="rut-mono">—</span>
+          </div>
+          <div class="receipt-row">
+            <span>Invitado</span>
+            <span id="receipt-guest-name">—</span>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+          <a id="receipt-whatsapp-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-gold hidden">
+            Avisar por WhatsApp
+          </a>
+          <button type="button" class="btn btn-primary" data-close-modal="reserve-modal">
+            Listo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Consultar Mi Reserva por RUT -->
+  <div id="lookup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lookup-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="lookup-modal-title" class="modal-title">Consultar mi reserva</h3>
+        <button type="button" class="modal-close" data-close-modal="lookup-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <p style="margin: 0 0 16px; font-size: 14px; color: var(--ink-500);">
+        Ingresa tu RUT para ver el regalo que reservaste y tu estado de confirmación.
+      </p>
+
+      <form id="lookup-form" class="form-grid" novalidate>
+        <div class="field">
+          <label for="lookup-rut">Tu RUT</label>
+          <input id="lookup-rut" type="text" class="input" placeholder="Ej: 12.345.678-9" required />
+          <div id="lookup-rut-status" class="rut-status"></div>
+        </div>
+        <button type="submit" class="btn btn-primary">Buscar mi reserva</button>
+      </form>
+
+      <div id="lookup-results" class="hidden" style="margin-top: 20px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL ADMIN: Crear / Editar Regalo -->
+  <div id="admin-gift-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-gift-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="admin-gift-modal-title" class="modal-title">Nuevo regalo</h3>
+        <button type="button" class="modal-close" data-close-modal="admin-gift-modal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="admin-gift-form" class="form-grid" novalidate>
+        <input type="hidden" id="ag-id" />
+
+        <div class="field">
+          <label for="ag-name">Nombre del regalo *</label>
+          <input id="ag-name" type="text" class="input" placeholder="Ej: Silla nido mecedora" required />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="ag-category">Categoría</label>
+            <select id="ag-category" class="select">
+              <option value="Ropa y Pañales">Ropa y Pañales</option>
+              <option value="Paseo y Viaje">Paseo y Viaje</option>
+              <option value="Dormitorio">Dormitorio</option>
+              <option value="Baño y Cuidado">Baño y Cuidado</option>
+              <option value="Alimentación">Alimentación</option>
+              <option value="Estimulación">Estimulación</option>
+              <option value="Otros">Otros</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ag-priority">Prioridad</label>
+            <select id="ag-priority" class="select">
+              <option value="normal">Normal</option>
+              <option value="alta">Alta (Destacado)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="ag-desc">Descripción</label>
+          <textarea id="ag-desc" class="textarea" placeholder="Detalles útiles: talla, color, características..."></textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="ag-brand">Marca o sugerencia (opcional)</label>
+            <input id="ag-brand" type="text" class="input" placeholder="Ej: Chicco / Infanti" />
+          </div>
+          <div class="field">
+            <label for="ag-price">Rango referencial (opcional)</label>
+            <input id="ag-price" type="text" class="input" placeholder="Ej: $20.000 – $35.000" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="ag-url">Enlace de tienda de referencia (opcional)</label>
+          <input id="ag-url" type="url" class="input" placeholder="https://..." />
+        </div>
+
+        <div id="ag-error" class="alert-box alert-error hidden"></div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-ghost" data-close-modal="admin-gift-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="ag-submit-btn">Guardar regalo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Contenedor de toasts en tiempo real -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

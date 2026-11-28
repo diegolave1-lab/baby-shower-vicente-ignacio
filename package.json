@@ -1,0 +1,15 @@
+{
+  "name": "baby-shower-vicente-ignacio",
+  "version": "1.0.0",
+  "description": "Invitación interactiva y lista de regalos en tiempo real con asociación por RUT y panel de administrador para el Baby Shower de Vicente Ignacio Olave Alzamora",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "private": true
+}
