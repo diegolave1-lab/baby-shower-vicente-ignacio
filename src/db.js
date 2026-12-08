@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS = {
   admin_whatsapp: ''
 };
 
-const CATALOG_VERSION = 'v2_custom_19_gifts';
+const CATALOG_VERSION = 'v2_custom_20_gifts';
 
 const INITIAL_GIFTS = [
   {
@@ -221,6 +221,15 @@ const INITIAL_GIFTS = [
     suggested_brand: 'Tedmimak · Paris',
     price_range: '',
     reference_url: 'https://www.paris.cl/pack-4-bodys-manga-larga-100percent-algodon-tedmimak-tender-nature-bebe-MK0ALJHPDT-1.html',
+    priority: 'normal'
+  },
+  {
+    name: 'Conjunto 2 Piezas 100% Algodón Cute Baby',
+    category: 'Ropa y Pañales',
+    description: 'Conjunto de 1 polerón y 1 pantalón 100% algodón hipoalergénico, suave y cómodo para uso diario.',
+    suggested_brand: 'Tedmimak · Paris',
+    price_range: '',
+    reference_url: 'https://www.paris.cl/conjunto-2-piezas-100percent-de-algodon-tedmimak-nino-cute-baby-MKJJ0VWOZZ-1.html',
     priority: 'normal'
   }
 ];
