@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS = {
   admin_whatsapp: ''
 };
 
-const CATALOG_VERSION = 'v2_custom_15_gifts';
+const CATALOG_VERSION = 'v2_custom_16_gifts';
 
 const INITIAL_GIFTS = [
   {
@@ -186,6 +186,15 @@ const INITIAL_GIFTS = [
     price_range: '',
     reference_url: 'https://www.carestino.cl/producto/gimnasio-didactico-carestino-gatito/',
     priority: 'alta'
+  },
+  {
+    name: 'Set de Esenciales para Recién Nacido',
+    category: 'Baño y Cuidado',
+    description: 'Set completo de cuidado e higiene esencial para los primeros meses del recién nacido.',
+    suggested_brand: 'Mommy’s Helper · Mamás Mateas',
+    price_range: '',
+    reference_url: 'https://mamasmateas.com/products/set-de-esenciales-para-recien-nacido?variant=46789065900282',
+    priority: 'normal'
   }
 ];
 
