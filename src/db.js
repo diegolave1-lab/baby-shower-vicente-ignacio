@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS = {
   admin_whatsapp: ''
 };
 
-const CATALOG_VERSION = 'v2_custom_18_gifts';
+const CATALOG_VERSION = 'v2_custom_19_gifts';
 
 const INITIAL_GIFTS = [
   {
@@ -212,6 +212,15 @@ const INITIAL_GIFTS = [
     suggested_brand: 'Philips Avent · Falabella',
     price_range: '',
     reference_url: 'https://www.falabella.com/falabella-cl/product/126241322/Chupete-Avent-ultra-air-Animals-y-Pina/126241323',
+    priority: 'normal'
+  },
+  {
+    name: 'Pack 4 Bodys Manga Larga 100% Algodón Tender Nature',
+    category: 'Ropa y Pañales',
+    description: 'Pack de 4 bodys manga larga 100% algodón, suaves y abrigaditos para el día a día del bebé.',
+    suggested_brand: 'Tedmimak · Paris',
+    price_range: '',
+    reference_url: 'https://www.paris.cl/pack-4-bodys-manga-larga-100percent-algodon-tedmimak-tender-nature-bebe-MK0ALJHPDT-1.html',
     priority: 'normal'
   }
 ];
