@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import pg from 'pg';
 
 export function normalizeGuestName(name = '') {
   return String(name)
@@ -12,13 +13,132 @@ export function normalizeGuestName(name = '') {
     .toLowerCase();
 }
 
-const DB_PATH = process.env.DB_PATH || path.resolve(process.cwd(), 'data', 'babyshower.db');
-fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+const RAW_DATABASE_URL = String(process.env.DATABASE_URL || '').trim();
+const IS_POSTGRES = Boolean(RAW_DATABASE_URL);
 
-export const db = new DatabaseSync(DB_PATH);
-db.exec('PRAGMA journal_mode = WAL;');
-db.exec('PRAGMA busy_timeout = 5000;');
-db.exec('PRAGMA foreign_keys = ON;');
+let pgPool = null;
+let sqliteDb = null;
+
+function buildPgPool(rawUrl) {
+  let connectionString = rawUrl;
+  let isLocal = false;
+  try {
+    const parsed = new URL(rawUrl);
+    isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+    parsed.searchParams.delete('channel_binding');
+    if (!isLocal) {
+      parsed.searchParams.delete('sslmode');
+    }
+    connectionString = parsed.toString();
+  } catch {
+    // Usar rawUrl tal cual si no se pudo parsear
+  }
+
+  return new pg.Pool({
+    connectionString,
+    ssl: isLocal ? false : { rejectUnauthorized: false },
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 15000
+  });
+}
+
+if (IS_POSTGRES) {
+  pgPool = buildPgPool(RAW_DATABASE_URL);
+} else {
+  const DB_PATH = process.env.DB_PATH || path.resolve(process.cwd(), 'data', 'babyshower.db');
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+  sqliteDb = new DatabaseSync(DB_PATH);
+  sqliteDb.exec('PRAGMA journal_mode = WAL;');
+  sqliteDb.exec('PRAGMA busy_timeout = 5000;');
+  sqliteDb.exec('PRAGMA foreign_keys = ON;');
+}
+
+export function getDbEngine() {
+  return IS_POSTGRES ? 'postgresql' : 'sqlite';
+}
+
+function toPgSql(sql) {
+  let idx = 0;
+  return sql.replace(/\?/g, () => `$${++idx}`);
+}
+
+function makeTxExecutor(pgClient = null) {
+  return {
+    async all(sql, params = []) {
+      if (IS_POSTGRES) {
+        const res = await (pgClient || pgPool).query(toPgSql(sql), params);
+        return res.rows;
+      }
+      return sqliteDb.prepare(sql).all(...params);
+    },
+    async get(sql, params = []) {
+      if (IS_POSTGRES) {
+        const res = await (pgClient || pgPool).query(toPgSql(sql), params);
+        return res.rows[0] || undefined;
+      }
+      return sqliteDb.prepare(sql).get(...params);
+    },
+    async run(sql, params = []) {
+      if (IS_POSTGRES) {
+        const res = await (pgClient || pgPool).query(toPgSql(sql), params);
+        return { changes: Number(res.rowCount || 0) };
+      }
+      const res = sqliteDb.prepare(sql).run(...params);
+      return { changes: Number(res.changes || 0), lastInsertRowid: Number(res.lastInsertRowid || 0) };
+    },
+    async insertId(sql, params = []) {
+      if (IS_POSTGRES) {
+        const pgSql = /\bRETURNING\b/i.test(sql) ? toPgSql(sql) : `${toPgSql(sql)} RETURNING id`;
+        const res = await (pgClient || pgPool).query(pgSql, params);
+        return Number(res.rows[0]?.id || 0);
+      }
+      const res = sqliteDb.prepare(sql).run(...params);
+      return Number(res.lastInsertRowid || 0);
+    },
+    async exec(sql) {
+      if (IS_POSTGRES) {
+        await (pgClient || pgPool).query(sql);
+        return;
+      }
+      sqliteDb.exec(sql);
+    }
+  };
+}
+
+const rootDb = makeTxExecutor(null);
+
+async function withTransaction(fn) {
+  if (IS_POSTGRES) {
+    const client = await pgPool.connect();
+    try {
+      await client.query('BEGIN');
+      const tx = makeTxExecutor(client);
+      const result = await fn(tx);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {}
+      throw err;
+    } finally {
+      client.release();
+    }
+  } else {
+    sqliteDb.exec('BEGIN IMMEDIATE');
+    try {
+      const result = await fn(rootDb);
+      sqliteDb.exec('COMMIT');
+      return result;
+    } catch (err) {
+      try {
+        sqliteDb.exec('ROLLBACK');
+      } catch {}
+      throw err;
+    }
+  }
+}
 
 const DEFAULT_SETTINGS = {
   baby_name: 'Vicente Ignacio Olave Alzamora',
@@ -250,15 +370,19 @@ function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 
-export function initDatabase() {
-  db.exec(`
+export async function initDatabase() {
+  const idCol = IS_POSTGRES ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+  const bigIntCol = IS_POSTGRES ? 'BIGINT NOT NULL' : 'INTEGER NOT NULL';
+  const nowDefault = IS_POSTGRES ? "DEFAULT (CURRENT_TIMESTAMP::TEXT)" : "DEFAULT (datetime('now'))";
+
+  await rootDb.exec(`
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS gifts (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id ${idCol},
       name TEXT NOT NULL,
       category TEXT NOT NULL DEFAULT 'Otros',
       description TEXT NOT NULL DEFAULT '',
@@ -273,35 +397,35 @@ export function initDatabase() {
       reserved_message TEXT,
       reserved_at TEXT,
       sort_order INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL ${nowDefault}
     );
 
     CREATE TABLE IF NOT EXISTS rsvps (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id ${idCol},
       rut TEXT NOT NULL UNIQUE,
       guest_name TEXT NOT NULL,
       attending TEXT NOT NULL DEFAULT 'yes',
       companions INTEGER NOT NULL DEFAULT 0,
       dietary_notes TEXT NOT NULL DEFAULT '',
       message TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL ${nowDefault},
+      updated_at TEXT NOT NULL ${nowDefault}
     );
 
     CREATE TABLE IF NOT EXISTS notifications (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id ${idCol},
       type TEXT NOT NULL,
       title TEXT NOT NULL,
       body TEXT NOT NULL,
       metadata_json TEXT NOT NULL DEFAULT '{}',
       is_read INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL ${nowDefault}
     );
 
     CREATE TABLE IF NOT EXISTS admin_sessions (
       token TEXT PRIMARY KEY,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      expires_at INTEGER NOT NULL
+      created_at TEXT NOT NULL ${nowDefault},
+      expires_at ${bigIntCol}
     );
 
     CREATE INDEX IF NOT EXISTS idx_gifts_rut ON gifts(reserved_by_rut);
@@ -309,108 +433,110 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_notifications_read ON notifications(is_read, created_at);
   `);
 
-  const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
-    insertSetting.run(key, value);
+    await rootDb.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING', [key, value]);
   }
 
   // Inicializar contraseña admin si no existe aún
-  const existingHash = db.prepare("SELECT value FROM settings WHERE key = 'admin_password_hash'").get();
+  const existingHash = await rootDb.get("SELECT value FROM settings WHERE key = 'admin_password_hash'");
   if (!existingHash) {
     const initialPassword = process.env.ADMIN_PASSWORD || 'vicente2026';
-    insertSetting.run('admin_password_hash', hashPassword(initialPassword));
+    await rootDb.run(
+      "INSERT INTO settings (key, value) VALUES ('admin_password_hash', ?) ON CONFLICT (key) DO NOTHING",
+      [hashPassword(initialPassword)]
+    );
   }
 
   // Migración hacia la lista personalizada, horario 17:00 y dirección Sala de Eventos (sin borrar reservas si ya está en v2)
-  const currentCatalog = db.prepare("SELECT value FROM settings WHERE key = 'catalog_version'").get();
+  const currentCatalog = await rootDb.get("SELECT value FROM settings WHERE key = 'catalog_version'");
   if (currentCatalog?.value !== CATALOG_VERSION) {
-    const insertGift = db.prepare(`
-      INSERT INTO gifts (name, category, description, suggested_brand, price_range, reference_url, priority, sort_order)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    db.exec('BEGIN IMMEDIATE');
-    try {
+    await withTransaction(async (tx) => {
       const isAlreadyV2 = Boolean(currentCatalog?.value && currentCatalog.value.startsWith('v2_'));
       if (!isAlreadyV2) {
-        db.prepare('DELETE FROM gifts').run();
-        INITIAL_GIFTS.forEach((gift, index) => {
-          insertGift.run(
-            gift.name,
-            gift.category,
-            gift.description,
-            gift.suggested_brand,
-            gift.price_range,
-            gift.reference_url,
-            gift.priority,
-            index + 1
+        await tx.run('DELETE FROM gifts');
+        for (let index = 0; index < INITIAL_GIFTS.length; index += 1) {
+          const gift = INITIAL_GIFTS[index];
+          await tx.run(
+            `INSERT INTO gifts (name, category, description, suggested_brand, price_range, reference_url, priority, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              gift.name,
+              gift.category,
+              gift.description,
+              gift.suggested_brand,
+              gift.price_range,
+              gift.reference_url,
+              gift.priority,
+              index + 1
+            ]
           );
-        });
+        }
       } else {
-        const existingUrls = new Set(
-          db
-            .prepare('SELECT reference_url FROM gifts')
-            .all()
-            .map((r) => String(r.reference_url || '').trim())
-        );
-        let nextOrder = Number(db.prepare('SELECT COALESCE(MAX(sort_order), 0) as m FROM gifts').get().m || 0);
+        const rows = await tx.all('SELECT reference_url FROM gifts');
+        const existingUrls = new Set(rows.map((r) => String(r.reference_url || '').trim()));
+        const maxRow = await tx.get('SELECT COALESCE(MAX(sort_order), 0) as m FROM gifts');
+        let nextOrder = Number(maxRow?.m || 0);
         for (const gift of INITIAL_GIFTS) {
           if (gift.reference_url && existingUrls.has(gift.reference_url)) continue;
           nextOrder += 1;
-          insertGift.run(
-            gift.name,
-            gift.category,
-            gift.description,
-            gift.suggested_brand,
-            gift.price_range,
-            gift.reference_url,
-            gift.priority,
-            nextOrder
+          await tx.run(
+            `INSERT INTO gifts (name, category, description, suggested_brand, price_range, reference_url, priority, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              gift.name,
+              gift.category,
+              gift.description,
+              gift.suggested_brand,
+              gift.price_range,
+              gift.reference_url,
+              gift.priority,
+              nextOrder
+            ]
           );
         }
       }
 
-      const oldAddr = db.prepare("SELECT value FROM settings WHERE key = 'event_address'").get();
+      const oldAddr = await tx.get("SELECT value FROM settings WHERE key = 'event_address'");
       if (!oldAddr || oldAddr.value === 'Depto. 301, Torre 30 · Providencia') {
-        db.prepare(
+        await tx.run(
           `INSERT INTO settings (key, value) VALUES ('event_address', ?)
-           ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-        ).run(DEFAULT_SETTINGS.event_address);
+           ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+          [DEFAULT_SETTINGS.event_address]
+        );
       }
 
-      const oldTime = db.prepare("SELECT value FROM settings WHERE key = 'event_time'").get();
+      const oldTime = await tx.get("SELECT value FROM settings WHERE key = 'event_time'");
       if (!oldTime || oldTime.value === '16:30') {
-        db.prepare(
+        await tx.run(
           `INSERT INTO settings (key, value) VALUES ('event_time', ?)
-           ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-        ).run(DEFAULT_SETTINGS.event_time);
+           ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+          [DEFAULT_SETTINGS.event_time]
+        );
       }
 
-      db.prepare(
+      await tx.run(
         `INSERT INTO settings (key, value) VALUES ('parking_note', ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-      ).run(DEFAULT_SETTINGS.parking_note);
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+        [DEFAULT_SETTINGS.parking_note]
+      );
 
-      db.prepare(
+      await tx.run(
         `INSERT INTO settings (key, value) VALUES ('gift_details_note', ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-      ).run(DEFAULT_SETTINGS.gift_details_note);
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+        [DEFAULT_SETTINGS.gift_details_note]
+      );
 
-      db.prepare(
+      await tx.run(
         `INSERT INTO settings (key, value) VALUES ('catalog_version', ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-      ).run(CATALOG_VERSION);
-      db.exec('COMMIT');
-    } catch (err) {
-      try {
-        db.exec('ROLLBACK');
-      } catch {}
-      throw err;
-    }
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+        [CATALOG_VERSION]
+      );
+    });
   }
 }
 
-export function getAllSettings({ includeSecrets = false } = {}) {
-  const rows = db.prepare('SELECT key, value FROM settings').all();
+export async function getAllSettings({ includeSecrets = false } = {}) {
+  const rows = await rootDb.all('SELECT key, value FROM settings');
   const obj = {};
   for (const row of rows) {
     if (row.key === 'catalog_version') continue;
@@ -420,36 +546,30 @@ export function getAllSettings({ includeSecrets = false } = {}) {
   return obj;
 }
 
-export function getPublicSettings() {
-  const all = getAllSettings();
-  // Ocultar configuraciones internas de notificación del administrador en la API pública
+export async function getPublicSettings() {
+  const all = await getAllSettings();
   const { notify_webhook_url, notify_email_to, ...publicSettings } = all;
   return publicSettings;
 }
 
-export function updateSettings(updates) {
+export async function updateSettings(updates) {
   const allowedKeys = new Set(Object.keys(DEFAULT_SETTINGS));
-  const upsert = db.prepare(`
-    INSERT INTO settings (key, value) VALUES (?, ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `);
-  db.exec('BEGIN IMMEDIATE');
-  try {
+  await withTransaction(async (tx) => {
     for (const [key, val] of Object.entries(updates)) {
       if (!allowedKeys.has(key)) continue;
-      upsert.run(key, String(val ?? '').trim());
+      await tx.run(
+        `INSERT INTO settings (key, value) VALUES (?, ?)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+        [key, String(val ?? '').trim()]
+      );
     }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
   return getAllSettings();
 }
 
 export function sanitizeGiftForPublic(row) {
   return {
-    id: row.id,
+    id: Number(row.id),
     name: row.name,
     category: row.category,
     description: row.description,
@@ -459,65 +579,61 @@ export function sanitizeGiftForPublic(row) {
     priority: row.priority,
     status: row.status,
     reserved_at: row.status === 'reserved' ? row.reserved_at : null,
-    sort_order: row.sort_order
+    sort_order: Number(row.sort_order || 0)
   };
 }
 
 export function formatGiftForAdmin(row) {
   return {
-    ...row
+    ...row,
+    id: Number(row.id),
+    sort_order: Number(row.sort_order || 0)
   };
 }
 
-export function getPublicGifts() {
-  const rows = db
-    .prepare(
-      `SELECT * FROM gifts ORDER BY CASE WHEN status = 'available' THEN 0 ELSE 1 END, sort_order ASC, id ASC`
-    )
-    .all();
+export async function getPublicGifts() {
+  const rows = await rootDb.all(
+    `SELECT * FROM gifts ORDER BY CASE WHEN status = 'available' THEN 0 ELSE 1 END, sort_order ASC, id ASC`
+  );
   return rows.map(sanitizeGiftForPublic);
 }
 
-export function getAdminGifts() {
-  const rows = db.prepare('SELECT * FROM gifts ORDER BY sort_order ASC, id ASC').all();
+export async function getAdminGifts() {
+  const rows = await rootDb.all('SELECT * FROM gifts ORDER BY sort_order ASC, id ASC');
   return rows.map(formatGiftForAdmin);
 }
 
-export function getGiftStats() {
-  const row = db
-    .prepare(
-      `SELECT
-        COUNT(*) as total,
-        SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) as available,
-        SUM(CASE WHEN status = 'reserved' THEN 1 ELSE 0 END) as reserved
-      FROM gifts`
-    )
-    .get();
+export async function getGiftStats(executor = rootDb) {
+  const row = await executor.get(
+    `SELECT
+      COUNT(*) as total,
+      SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) as available,
+      SUM(CASE WHEN status = 'reserved' THEN 1 ELSE 0 END) as reserved
+    FROM gifts`
+  );
   return {
-    total: Number(row.total || 0),
-    available: Number(row.available || 0),
-    reserved: Number(row.reserved || 0)
+    total: Number(row?.total || 0),
+    available: Number(row?.available || 0),
+    reserved: Number(row?.reserved || 0)
   };
 }
 
 /**
  * Reserva atómica de un regalo asociándolo al nombre del invitado.
- * Protegida contra condiciones de carrera mediante transacción BEGIN IMMEDIATE.
+ * Protegida contra condiciones de carrera mediante transacción (+ FOR UPDATE en PostgreSQL).
  */
-export function reserveGiftAtomic({ giftId, guestName }) {
+export async function reserveGiftAtomic({ giftId, guestName }) {
   const cleanName = String(guestName || '').trim().replace(/\s+/g, ' ');
   const normName = normalizeGuestName(cleanName);
 
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const gift = db.prepare('SELECT * FROM gifts WHERE id = ?').get(giftId);
+  return withTransaction(async (tx) => {
+    const lockSql = IS_POSTGRES ? 'SELECT * FROM gifts WHERE id = ? FOR UPDATE' : 'SELECT * FROM gifts WHERE id = ?';
+    const gift = await tx.get(lockSql, [giftId]);
     if (!gift) {
-      db.exec('ROLLBACK');
       return { ok: false, status: 404, error: 'El regalo seleccionado ya no existe.' };
     }
 
     if (gift.status !== 'available') {
-      db.exec('ROLLBACK');
       return {
         ok: false,
         status: 409,
@@ -526,17 +642,14 @@ export function reserveGiftAtomic({ giftId, guestName }) {
       };
     }
 
-    const maxSetting = db.prepare("SELECT value FROM settings WHERE key = 'max_gifts_per_rut'").get();
+    const maxSetting = await tx.get("SELECT value FROM settings WHERE key = 'max_gifts_per_rut'");
     const maxPerGuest = Number(maxSetting?.value ?? 1);
 
     if (maxPerGuest > 0) {
-      const reservedRows = db
-        .prepare("SELECT id, name, reserved_by_name FROM gifts WHERE status = 'reserved'")
-        .all();
+      const reservedRows = await tx.all("SELECT id, name, reserved_by_name FROM gifts WHERE status = 'reserved'");
       const existing = reservedRows.filter((g) => normalizeGuestName(g.reserved_by_name) === normName);
 
       if (existing.length >= maxPerGuest) {
-        db.exec('ROLLBACK');
         const names = existing.map((g) => `“${g.name}”`).join(', ');
         return {
           ok: false,
@@ -551,7 +664,7 @@ export function reserveGiftAtomic({ giftId, guestName }) {
     }
 
     const nowIso = new Date().toISOString();
-    db.prepare(
+    await tx.run(
       `UPDATE gifts
        SET status = 'reserved',
            reserved_by_rut = NULL,
@@ -559,56 +672,46 @@ export function reserveGiftAtomic({ giftId, guestName }) {
            reserved_by_phone = '',
            reserved_message = '',
            reserved_at = ?
-       WHERE id = ? AND status = 'available'`
-    ).run(cleanName, nowIso, giftId);
+       WHERE id = ? AND status = 'available'`,
+      [cleanName, nowIso, giftId]
+    );
 
-    const updatedGift = db.prepare('SELECT * FROM gifts WHERE id = ?').get(giftId);
+    const updatedGift = await tx.get('SELECT * FROM gifts WHERE id = ?', [giftId]);
 
     const notifTitle = `Nuevo regalo reservado: ${updatedGift.name}`;
     const notifBody = `Invitado: ${cleanName}`;
 
-    const notifRes = db
-      .prepare(
-        `INSERT INTO notifications (type, title, body, metadata_json, is_read, created_at)
-         VALUES ('gift_reserved', ?, ?, ?, 0, ?)`
-      )
-      .run(
+    const notifId = await tx.insertId(
+      `INSERT INTO notifications (type, title, body, metadata_json, is_read, created_at)
+       VALUES ('gift_reserved', ?, ?, ?, 0, ?)`,
+      [
         notifTitle,
         notifBody,
         JSON.stringify({
-          giftId: updatedGift.id,
+          giftId: Number(updatedGift.id),
           giftName: updatedGift.name,
           guestName: cleanName
         }),
         nowIso
-      );
+      ]
+    );
 
-    const notification = db
-      .prepare('SELECT * FROM notifications WHERE id = ?')
-      .get(notifRes.lastInsertRowid);
-
-    db.exec('COMMIT');
+    const notification = await tx.get('SELECT * FROM notifications WHERE id = ?', [notifId]);
+    const stats = await getGiftStats(tx);
 
     return {
       ok: true,
       giftPublic: sanitizeGiftForPublic(updatedGift),
       giftAdmin: formatGiftForAdmin(updatedGift),
-      notification: { ...notification },
-      stats: getGiftStats()
+      notification: { ...notification, id: Number(notification.id), is_read: Number(notification.is_read) },
+      stats
     };
-  } catch (err) {
-    try {
-      db.exec('ROLLBACK');
-    } catch {}
-    throw err;
-  }
+  });
 }
 
-export function lookupByName(rawName) {
+export async function lookupByName(rawName) {
   const norm = normalizeGuestName(rawName);
-  const allReserved = db
-    .prepare("SELECT * FROM gifts WHERE status = 'reserved' ORDER BY reserved_at DESC")
-    .all();
+  const allReserved = await rootDb.all("SELECT * FROM gifts WHERE status = 'reserved' ORDER BY reserved_at DESC");
 
   let matchedGifts = allReserved.filter((g) => normalizeGuestName(g.reserved_by_name) === norm);
   if (!matchedGifts.length && norm.length >= 3) {
@@ -616,7 +719,7 @@ export function lookupByName(rawName) {
   }
 
   const gifts = matchedGifts.map((g) => ({
-    id: g.id,
+    id: Number(g.id),
     name: g.name,
     category: g.category,
     description: g.description,
@@ -628,7 +731,7 @@ export function lookupByName(rawName) {
     reserved_at: g.reserved_at
   }));
 
-  const allRsvps = db.prepare('SELECT * FROM rsvps ORDER BY updated_at DESC, id DESC').all();
+  const allRsvps = await rootDb.all('SELECT * FROM rsvps ORDER BY updated_at DESC, id DESC');
   let rsvpRow = allRsvps.find((r) => normalizeGuestName(r.guest_name) === norm);
   if (!rsvpRow && norm.length >= 3) {
     rsvpRow = allRsvps.find((r) => normalizeGuestName(r.guest_name).includes(norm));
@@ -638,7 +741,7 @@ export function lookupByName(rawName) {
     ? {
         guest_name: rsvpRow.guest_name,
         attending: rsvpRow.attending,
-        companions: rsvpRow.companions,
+        companions: Number(rsvpRow.companions || 0),
         dietary_notes: rsvpRow.dietary_notes,
         message: rsvpRow.message,
         updated_at: rsvpRow.updated_at
@@ -648,27 +751,27 @@ export function lookupByName(rawName) {
   return { gifts, rsvp };
 }
 
-export function upsertRsvp({ guestName, attending, companions, dietaryNotes, message }) {
+export async function upsertRsvp({ guestName, attending, companions = 0, dietaryNotes = '', message = '' }) {
   const cleanName = String(guestName || '').trim().replace(/\s+/g, ' ');
   const nameKey = `name:${normalizeGuestName(cleanName)}`;
   const nowIso = new Date().toISOString();
 
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const existing = db.prepare('SELECT id FROM rsvps WHERE rut = ?').get(nameKey);
-    db.prepare(
+  return withTransaction(async (tx) => {
+    const existing = await tx.get('SELECT id FROM rsvps WHERE rut = ?', [nameKey]);
+    await tx.run(
       `INSERT INTO rsvps (rut, guest_name, attending, companions, dietary_notes, message, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(rut) DO UPDATE SET
+       ON CONFLICT (rut) DO UPDATE SET
          guest_name = excluded.guest_name,
          attending = excluded.attending,
          companions = excluded.companions,
          dietary_notes = excluded.dietary_notes,
          message = excluded.message,
-         updated_at = excluded.updated_at`
-    ).run(nameKey, cleanName, attending, companions, dietaryNotes || '', message || '', nowIso, nowIso);
+         updated_at = excluded.updated_at`,
+      [nameKey, cleanName, attending, companions, dietaryNotes || '', message || '', nowIso, nowIso]
+    );
 
-    const saved = db.prepare('SELECT * FROM rsvps WHERE rut = ?').get(nameKey);
+    const saved = await tx.get('SELECT * FROM rsvps WHERE rut = ?', [nameKey]);
 
     const statusLabel = attending === 'yes' ? 'Confirmó asistencia' : 'No podrá asistir';
     const title = existing ? `RSVP actualizado: ${cleanName}` : `${statusLabel}: ${cleanName}`;
@@ -677,49 +780,36 @@ export function upsertRsvp({ guestName, attending, companions, dietaryNotes, mes
       message ? `Mensaje para Vicente: “${message}”` : null
     ].filter(Boolean);
 
-    const notifRes = db
-      .prepare(
-        `INSERT INTO notifications (type, title, body, metadata_json, is_read, created_at)
-         VALUES ('rsvp_received', ?, ?, ?, 0, ?)`
-      )
-      .run(
+    const notifId = await tx.insertId(
+      `INSERT INTO notifications (type, title, body, metadata_json, is_read, created_at)
+       VALUES ('rsvp_received', ?, ?, ?, 0, ?)`,
+      [
         title,
         bodyParts.join('\n'),
         JSON.stringify({
-          rsvpId: saved.id,
+          rsvpId: Number(saved.id),
           guestName: cleanName,
-          attending,
-          companions
+          attending
         }),
         nowIso
-      );
+      ]
+    );
 
-    const notification = db
-      .prepare('SELECT * FROM notifications WHERE id = ?')
-      .get(notifRes.lastInsertRowid);
-
-    db.exec('COMMIT');
+    const notification = await tx.get('SELECT * FROM notifications WHERE id = ?', [notifId]);
     return {
-      rsvp: { ...saved },
-      notification: { ...notification }
+      rsvp: { ...saved, id: Number(saved.id), companions: Number(saved.companions || 0) },
+      notification: { ...notification, id: Number(notification.id), is_read: Number(notification.is_read) }
     };
-  } catch (err) {
-    try {
-      db.exec('ROLLBACK');
-    } catch {}
-    throw err;
-  }
+  });
 }
 
-export function createGift({ name, category, description, suggested_brand, price_range, reference_url, priority }) {
-  const maxOrderRow = db.prepare('SELECT COALESCE(MAX(sort_order), 0) as maxOrder FROM gifts').get();
-  const nextOrder = Number(maxOrderRow.maxOrder) + 1;
-  const res = db
-    .prepare(
-      `INSERT INTO gifts (name, category, description, suggested_brand, price_range, reference_url, priority, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
+export async function createGift({ name, category, description, suggested_brand, price_range, reference_url, priority }) {
+  const maxOrderRow = await rootDb.get('SELECT COALESCE(MAX(sort_order), 0) as maxorder FROM gifts');
+  const nextOrder = Number(maxOrderRow?.maxorder || 0) + 1;
+  const newId = await rootDb.insertId(
+    `INSERT INTO gifts (name, category, description, suggested_brand, price_range, reference_url, priority, sort_order)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
       name,
       category || 'Otros',
       description || '',
@@ -728,48 +818,49 @@ export function createGift({ name, category, description, suggested_brand, price
       reference_url || '',
       priority === 'alta' ? 'alta' : 'normal',
       nextOrder
-    );
-  const created = db.prepare('SELECT * FROM gifts WHERE id = ?').get(res.lastInsertRowid);
+    ]
+  );
+  const created = await rootDb.get('SELECT * FROM gifts WHERE id = ?', [newId]);
   return {
     giftPublic: sanitizeGiftForPublic(created),
     giftAdmin: formatGiftForAdmin(created)
   };
 }
 
-export function updateGift(id, { name, category, description, suggested_brand, price_range, reference_url, priority }) {
-  const existing = db.prepare('SELECT * FROM gifts WHERE id = ?').get(id);
+export async function updateGift(id, { name, category, description, suggested_brand, price_range, reference_url, priority }) {
+  const existing = await rootDb.get('SELECT * FROM gifts WHERE id = ?', [id]);
   if (!existing) return null;
 
-  db.prepare(
+  await rootDb.run(
     `UPDATE gifts
      SET name = ?, category = ?, description = ?, suggested_brand = ?, price_range = ?, reference_url = ?, priority = ?
-     WHERE id = ?`
-  ).run(
-    name ?? existing.name,
-    category ?? existing.category,
-    description ?? existing.description,
-    suggested_brand ?? existing.suggested_brand,
-    price_range ?? existing.price_range,
-    reference_url ?? existing.reference_url,
-    priority === 'alta' ? 'alta' : 'normal',
-    id
+     WHERE id = ?`,
+    [
+      name ?? existing.name,
+      category ?? existing.category,
+      description ?? existing.description,
+      suggested_brand ?? existing.suggested_brand,
+      price_range ?? existing.price_range,
+      reference_url ?? existing.reference_url,
+      priority === 'alta' ? 'alta' : 'normal',
+      id
+    ]
   );
 
-  const updated = db.prepare('SELECT * FROM gifts WHERE id = ?').get(id);
+  const updated = await rootDb.get('SELECT * FROM gifts WHERE id = ?', [id]);
   return {
     giftPublic: sanitizeGiftForPublic(updated),
     giftAdmin: formatGiftForAdmin(updated)
   };
 }
 
-export function releaseGift(id) {
-  const existing = db.prepare('SELECT * FROM gifts WHERE id = ?').get(id);
+export async function releaseGift(id) {
+  const existing = await rootDb.get('SELECT * FROM gifts WHERE id = ?', [id]);
   if (!existing) return null;
 
   const nowIso = new Date().toISOString();
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    db.prepare(
+  return withTransaction(async (tx) => {
+    await tx.run(
       `UPDATE gifts
        SET status = 'available',
            reserved_by_rut = NULL,
@@ -777,112 +868,104 @@ export function releaseGift(id) {
            reserved_by_phone = NULL,
            reserved_message = NULL,
            reserved_at = NULL
-       WHERE id = ?`
-    ).run(id);
+       WHERE id = ?`,
+      [id]
+    );
 
     if (existing.status === 'reserved') {
-      db.prepare(
+      await tx.run(
         `INSERT INTO notifications (type, title, body, metadata_json, is_read, created_at)
-         VALUES ('gift_released', ?, ?, ?, 1, ?)`
-      ).run(
-        `Regalo liberado: ${existing.name}`,
-        `Estaba reservado por ${existing.reserved_by_name || 'un invitado'}. Ahora vuelve a estar disponible.`,
-        JSON.stringify({ giftId: id, previousGuest: existing.reserved_by_name }),
-        nowIso
+         VALUES ('gift_released', ?, ?, ?, 1, ?)`,
+        [
+          `Regalo liberado: ${existing.name}`,
+          `Estaba reservado por ${existing.reserved_by_name || 'un invitado'}. Ahora vuelve a estar disponible.`,
+          JSON.stringify({ giftId: id, previousGuest: existing.reserved_by_name }),
+          nowIso
+        ]
       );
     }
 
-    const updated = db.prepare('SELECT * FROM gifts WHERE id = ?').get(id);
-    db.exec('COMMIT');
+    const updated = await tx.get('SELECT * FROM gifts WHERE id = ?', [id]);
     return {
       giftPublic: sanitizeGiftForPublic(updated),
       giftAdmin: formatGiftForAdmin(updated)
     };
-  } catch (err) {
-    try {
-      db.exec('ROLLBACK');
-    } catch {}
-    throw err;
-  }
+  });
 }
 
-export function deleteGift(id) {
-  const res = db.prepare('DELETE FROM gifts WHERE id = ?').run(id);
+export async function deleteGift(id) {
+  const res = await rootDb.run('DELETE FROM gifts WHERE id = ?', [id]);
   return res.changes > 0;
 }
 
-export function getAllRsvps() {
-  return db
-    .prepare('SELECT * FROM rsvps ORDER BY updated_at DESC, id DESC')
-    .all()
-    .map((r) => ({ ...r }));
+export async function getAllRsvps() {
+  const rows = await rootDb.all('SELECT * FROM rsvps ORDER BY updated_at DESC, id DESC');
+  return rows.map((r) => ({ ...r, id: Number(r.id), companions: Number(r.companions || 0) }));
 }
 
-export function deleteRsvp(id) {
-  const res = db.prepare('DELETE FROM rsvps WHERE id = ?').run(id);
+export async function deleteRsvp(id) {
+  const res = await rootDb.run('DELETE FROM rsvps WHERE id = ?', [id]);
   return res.changes > 0;
 }
 
-export function getNotifications(limit = 100) {
-  return db
-    .prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT ?')
-    .all(limit)
-    .map((n) => ({ ...n }));
+export async function getNotifications(limit = 100) {
+  const rows = await rootDb.all('SELECT * FROM notifications ORDER BY id DESC LIMIT ?', [limit]);
+  return rows.map((n) => ({ ...n, id: Number(n.id), is_read: Number(n.is_read) }));
 }
 
-export function createAdminNotification({ type, title, body, metadata = {} }) {
+export async function createAdminNotification({ type, title, body, metadata = {} }) {
   const nowIso = new Date().toISOString();
-  const res = db
-    .prepare(
-      `INSERT INTO notifications (type, title, body, metadata_json, is_read, created_at)
-       VALUES (?, ?, ?, ?, 0, ?)`
-    )
-    .run(type, title, body, JSON.stringify(metadata), nowIso);
-  const row = db.prepare('SELECT * FROM notifications WHERE id = ?').get(res.lastInsertRowid);
-  return { ...row };
+  const id = await rootDb.insertId(
+    `INSERT INTO notifications (type, title, body, metadata_json, is_read, created_at)
+     VALUES (?, ?, ?, ?, 0, ?)`,
+    [type, title, body, JSON.stringify(metadata), nowIso]
+  );
+  const row = await rootDb.get('SELECT * FROM notifications WHERE id = ?', [id]);
+  return { ...row, id: Number(row.id), is_read: Number(row.is_read) };
 }
 
-export function markAllNotificationsRead() {
-  db.prepare('UPDATE notifications SET is_read = 1 WHERE is_read = 0').run();
+export async function markAllNotificationsRead() {
+  await rootDb.run('UPDATE notifications SET is_read = 1 WHERE is_read = 0');
 }
 
-export function markNotificationRead(id) {
-  db.prepare('UPDATE notifications SET is_read = 1 WHERE id = ?').run(id);
+export async function markNotificationRead(id) {
+  await rootDb.run('UPDATE notifications SET is_read = 1 WHERE id = ?', [id]);
 }
 
-export function verifyAdminPassword(password) {
-  const row = db.prepare("SELECT value FROM settings WHERE key = 'admin_password_hash'").get();
+export async function verifyAdminPassword(password) {
+  const row = await rootDb.get("SELECT value FROM settings WHERE key = 'admin_password_hash'");
   return verifyPassword(password, row?.value);
 }
 
-export function updateAdminPassword(newPassword) {
+export async function updateAdminPassword(newPassword) {
   const hash = hashPassword(newPassword);
-  db.prepare(
+  await rootDb.run(
     `INSERT INTO settings (key, value) VALUES ('admin_password_hash', ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-  ).run(hash);
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    [hash]
+  );
 }
 
-export function createAdminSession() {
+export async function createAdminSession() {
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 días
-  db.prepare('DELETE FROM admin_sessions WHERE expires_at < ?').run(Date.now());
-  db.prepare('INSERT INTO admin_sessions (token, expires_at) VALUES (?, ?)').run(token, expiresAt);
+  await rootDb.run('DELETE FROM admin_sessions WHERE expires_at < ?', [Date.now()]);
+  await rootDb.run('INSERT INTO admin_sessions (token, expires_at) VALUES (?, ?)', [token, expiresAt]);
   return { token, expiresAt };
 }
 
-export function isValidAdminSession(token) {
+export async function isValidAdminSession(token) {
   if (!token) return false;
-  const row = db.prepare('SELECT token, expires_at FROM admin_sessions WHERE token = ?').get(token);
+  const row = await rootDb.get('SELECT token, expires_at FROM admin_sessions WHERE token = ?', [token]);
   if (!row) return false;
   if (Number(row.expires_at) < Date.now()) {
-    db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(token);
+    await rootDb.run('DELETE FROM admin_sessions WHERE token = ?', [token]);
     return false;
   }
   return true;
 }
 
-export function deleteAdminSession(token) {
+export async function deleteAdminSession(token) {
   if (!token) return;
-  db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(token);
+  await rootDb.run('DELETE FROM admin_sessions WHERE token = ?', [token]);
 }

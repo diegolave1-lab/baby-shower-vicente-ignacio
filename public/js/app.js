@@ -707,6 +707,22 @@ async function loadAdminState() {
   state.adminUnread = Number(data.unreadCount || 0);
   state.adminGuestsOnline = Number(data.guestsOnline || 0);
   state.envNotificationStatus = data.envNotificationStatus || {};
+  state.dbEngine = data.dbEngine || 'sqlite';
+
+  const dbPill = $('#admin-db-engine-pill');
+  if (dbPill) {
+    if (state.dbEngine === 'postgresql') {
+      dbPill.textContent = '✅ BD Permanente (PostgreSQL)';
+      dbPill.style.background = '#e8f7ee';
+      dbPill.style.color = '#1b6b3a';
+      dbPill.style.borderColor = '#9ad6b0';
+    } else {
+      dbPill.textContent = '⚠️ BD Local (SQLite)';
+      dbPill.style.background = '#fff6e5';
+      dbPill.style.color = '#8a5300';
+      dbPill.style.borderColor = '#f0cb83';
+    }
+  }
 
   applySettingsToDom(state.settings);
   populateAdminSettingsForm();

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   initDatabase,
+  getDbEngine,
   getAllSettings,
   getPublicSettings,
   updateSettings,
@@ -37,8 +38,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_COOKIE = 'bs_vicente_admin';
-
-initDatabase();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -81,9 +80,9 @@ function getAdminToken(req) {
   return cookies[SESSION_COOKIE] || null;
 }
 
-function requireAdmin(req, res) {
+async function requireAdmin(req, res) {
   const token = getAdminToken(req);
-  if (!isValidAdminSession(token)) {
+  if (!(await isValidAdminSession(token))) {
     sendJson(res, 401, { error: 'Sesión de administrador requerida.' });
     return false;
   }
@@ -178,22 +177,23 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === 'GET' && pathname === '/api/admin/events') {
-      if (!requireAdmin(req, res)) return;
+      if (!(await requireAdmin(req, res))) return;
       realtime.addAdminClient(res);
       return;
     }
 
     // --- Public API ---
     if (method === 'GET' && pathname === '/api/public/state') {
-      return sendJson(res, 200, {
-        settings: getPublicSettings(),
-        gifts: getPublicGifts(),
-        stats: getGiftStats()
-      });
+      const [settings, gifts, stats] = await Promise.all([
+        getPublicSettings(),
+        getPublicGifts(),
+        getGiftStats()
+      ]);
+      return sendJson(res, 200, { settings, gifts, stats });
     }
 
     if (method === 'GET' && pathname === '/api/calendar.ics') {
-      const ics = buildCalendarIcs(getPublicSettings());
+      const ics = buildCalendarIcs(await getPublicSettings());
       res.writeHead(200, {
         'Content-Type': 'text/calendar; charset=utf-8',
         'Content-Disposition': 'attachment; filename="baby-shower-vicente-ignacio.ics"'
@@ -212,7 +212,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'Por favor ingresa tu nombre.' });
       }
 
-      const result = reserveGiftAtomic({
+      const result = await reserveGiftAtomic({
         giftId,
         guestName: guestName.slice(0, 100)
       });
@@ -235,7 +235,7 @@ const server = http.createServer(async (req, res) => {
       });
 
       // 3. Notificaciones externas opcionales (ntfy/Webhook/Email/Telegram) sin bloquear respuesta
-      const fullSettings = getAllSettings();
+      const fullSettings = await getAllSettings();
       dispatchExternalNotification(fullSettings, {
         eventType: 'gift_reserved',
         title: result.notification.title,
@@ -261,7 +261,7 @@ const server = http.createServer(async (req, res) => {
       if (guestName.length < 2) {
         return sendJson(res, 400, { error: 'Por favor ingresa tu nombre para buscar tu reserva.' });
       }
-      const data = lookupByName(guestName);
+      const data = await lookupByName(guestName);
       return sendJson(res, 200, {
         guestName,
         ...data
@@ -276,10 +276,10 @@ const server = http.createServer(async (req, res) => {
       }
       const attending = body.attending === 'no' ? 'no' : 'yes';
       const companions = 0;
-      const dietaryNotes = String(body.dietaryNotes || '').trim().slice(0, 200);
+      const dietaryNotes = '';
       const message = String(body.message || '').trim().slice(0, 400);
 
-      const { rsvp, notification } = upsertRsvp({
+      const { rsvp, notification } = await upsertRsvp({
         guestName: guestName.slice(0, 100),
         attending,
         companions,
@@ -289,7 +289,7 @@ const server = http.createServer(async (req, res) => {
 
       realtime.broadcastAdmin('rsvp_received', { rsvp, notification });
 
-      const fullSettings = getAllSettings();
+      const fullSettings = await getAllSettings();
       dispatchExternalNotification(fullSettings, {
         eventType: 'rsvp_received',
         title: notification.title,
@@ -308,17 +308,17 @@ const server = http.createServer(async (req, res) => {
 
     // --- Admin Auth ---
     if (method === 'GET' && pathname === '/api/admin/me') {
-      const authenticated = isValidAdminSession(getAdminToken(req));
+      const authenticated = await isValidAdminSession(getAdminToken(req));
       return sendJson(res, 200, { authenticated });
     }
 
     if (method === 'POST' && pathname === '/api/admin/login') {
       const body = await readJsonBody(req);
       const password = String(body.password || '');
-      if (!verifyAdminPassword(password)) {
+      if (!(await verifyAdminPassword(password))) {
         return sendJson(res, 401, { error: 'Contraseña incorrecta. Intenta nuevamente.' });
       }
-      const { token } = createAdminSession();
+      const { token } = await createAdminSession();
       const secureFlag = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       return sendJson(
         res,
@@ -333,7 +333,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === 'POST' && pathname === '/api/admin/logout') {
-      deleteAdminSession(getAdminToken(req));
+      await deleteAdminSession(getAdminToken(req));
       return sendJson(
         res,
         200,
@@ -344,19 +344,26 @@ const server = http.createServer(async (req, res) => {
 
     // --- Protected Admin API ---
     if (pathname.startsWith('/api/admin/')) {
-      if (!requireAdmin(req, res)) return;
+      if (!(await requireAdmin(req, res))) return;
 
       if (method === 'GET' && pathname === '/api/admin/state') {
-        const notifications = getNotifications(100);
+        const [settings, gifts, stats, rsvps, notifications] = await Promise.all([
+          getAllSettings(),
+          getAdminGifts(),
+          getGiftStats(),
+          getAllRsvps(),
+          getNotifications(100)
+        ]);
         const unreadCount = notifications.filter((n) => !n.is_read).length;
         return sendJson(res, 200, {
-          settings: getAllSettings(),
-          gifts: getAdminGifts(),
-          stats: getGiftStats(),
-          rsvps: getAllRsvps(),
+          settings,
+          gifts,
+          stats,
+          rsvps,
           notifications,
           unreadCount,
           guestsOnline: realtime.getGuestsOnline(),
+          dbEngine: getDbEngine(),
           envNotificationStatus: {
             resendConfigured: Boolean(process.env.RESEND_API_KEY),
             telegramConfigured: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID)
@@ -370,7 +377,7 @@ const server = http.createServer(async (req, res) => {
         if (name.length < 2) {
           return sendJson(res, 400, { error: 'El nombre del regalo es obligatorio.' });
         }
-        const created = createGift({
+        const created = await createGift({
           name: name.slice(0, 120),
           category: String(body.category || 'Otros').trim().slice(0, 60),
           description: String(body.description || '').trim().slice(0, 400),
@@ -380,9 +387,13 @@ const server = http.createServer(async (req, res) => {
           priority: body.priority === 'alta' ? 'alta' : 'normal'
         });
 
-        const stats = getGiftStats();
-        realtime.broadcastPublic('gifts_changed', { gifts: getPublicGifts(), stats });
-        realtime.broadcastAdmin('gifts_changed', { gifts: getAdminGifts(), stats });
+        const [stats, publicGifts, adminGifts] = await Promise.all([
+          getGiftStats(),
+          getPublicGifts(),
+          getAdminGifts()
+        ]);
+        realtime.broadcastPublic('gifts_changed', { gifts: publicGifts, stats });
+        realtime.broadcastAdmin('gifts_changed', { gifts: adminGifts, stats });
         return sendJson(res, 201, { ok: true, gift: created.giftAdmin, stats });
       }
 
@@ -392,7 +403,7 @@ const server = http.createServer(async (req, res) => {
 
         if (method === 'PUT') {
           const body = await readJsonBody(req);
-          const updated = updateGift(giftId, {
+          const updated = await updateGift(giftId, {
             name: body.name !== undefined ? String(body.name).trim().slice(0, 120) : undefined,
             category: body.category !== undefined ? String(body.category).trim().slice(0, 60) : undefined,
             description: body.description !== undefined ? String(body.description).trim().slice(0, 400) : undefined,
@@ -404,18 +415,26 @@ const server = http.createServer(async (req, res) => {
             priority: body.priority
           });
           if (!updated) return sendJson(res, 404, { error: 'Regalo no encontrado.' });
-          const stats = getGiftStats();
-          realtime.broadcastPublic('gifts_changed', { gifts: getPublicGifts(), stats });
-          realtime.broadcastAdmin('gifts_changed', { gifts: getAdminGifts(), stats });
+          const [stats, publicGifts, adminGifts] = await Promise.all([
+            getGiftStats(),
+            getPublicGifts(),
+            getAdminGifts()
+          ]);
+          realtime.broadcastPublic('gifts_changed', { gifts: publicGifts, stats });
+          realtime.broadcastAdmin('gifts_changed', { gifts: adminGifts, stats });
           return sendJson(res, 200, { ok: true, gift: updated.giftAdmin, stats });
         }
 
         if (method === 'DELETE') {
-          const deleted = deleteGift(giftId);
+          const deleted = await deleteGift(giftId);
           if (!deleted) return sendJson(res, 404, { error: 'Regalo no encontrado.' });
-          const stats = getGiftStats();
-          realtime.broadcastPublic('gifts_changed', { gifts: getPublicGifts(), stats });
-          realtime.broadcastAdmin('gifts_changed', { gifts: getAdminGifts(), stats });
+          const [stats, publicGifts, adminGifts] = await Promise.all([
+            getGiftStats(),
+            getPublicGifts(),
+            getAdminGifts()
+          ]);
+          realtime.broadcastPublic('gifts_changed', { gifts: publicGifts, stats });
+          realtime.broadcastAdmin('gifts_changed', { gifts: adminGifts, stats });
           return sendJson(res, 200, { ok: true, stats });
         }
       }
@@ -423,18 +442,18 @@ const server = http.createServer(async (req, res) => {
       const releaseMatch = pathname.match(/^\/api\/admin\/gifts\/(\d+)\/release$/);
       if (method === 'POST' && releaseMatch) {
         const giftId = Number(releaseMatch[1]);
-        const released = releaseGift(giftId);
+        const released = await releaseGift(giftId);
         if (!released) return sendJson(res, 404, { error: 'Regalo no encontrado.' });
-        const stats = getGiftStats();
+        const [stats, adminGifts] = await Promise.all([getGiftStats(), getAdminGifts()]);
         realtime.broadcastPublic('gift_updated', { gift: released.giftPublic, stats });
-        realtime.broadcastAdmin('gifts_changed', { gifts: getAdminGifts(), stats });
+        realtime.broadcastAdmin('gifts_changed', { gifts: adminGifts, stats });
         return sendJson(res, 200, { ok: true, gift: released.giftAdmin, stats });
       }
 
       if (method === 'PUT' && pathname === '/api/admin/settings') {
         const body = await readJsonBody(req);
-        const updated = updateSettings(body);
-        realtime.broadcastPublic('settings_updated', { settings: getPublicSettings() });
+        const updated = await updateSettings(body);
+        realtime.broadcastPublic('settings_updated', { settings: await getPublicSettings() });
         realtime.broadcastAdmin('settings_updated', { settings: updated });
         return sendJson(res, 200, { ok: true, settings: updated });
       }
@@ -443,30 +462,30 @@ const server = http.createServer(async (req, res) => {
         const body = await readJsonBody(req);
         const currentPassword = String(body.currentPassword || '');
         const newPassword = String(body.newPassword || '').trim();
-        if (!verifyAdminPassword(currentPassword)) {
+        if (!(await verifyAdminPassword(currentPassword))) {
           return sendJson(res, 400, { error: 'La contraseña actual no es correcta.' });
         }
         if (newPassword.length < 4) {
           return sendJson(res, 400, { error: 'La nueva contraseña debe tener al menos 4 caracteres.' });
         }
-        updateAdminPassword(newPassword);
+        await updateAdminPassword(newPassword);
         return sendJson(res, 200, { ok: true });
       }
 
       if (method === 'POST' && pathname === '/api/admin/notifications/read-all') {
-        markAllNotificationsRead();
+        await markAllNotificationsRead();
         return sendJson(res, 200, { ok: true });
       }
 
       const readOneMatch = pathname.match(/^\/api\/admin\/notifications\/(\d+)\/read$/);
       if (method === 'POST' && readOneMatch) {
-        markNotificationRead(Number(readOneMatch[1]));
+        await markNotificationRead(Number(readOneMatch[1]));
         return sendJson(res, 200, { ok: true });
       }
 
       if (method === 'POST' && pathname === '/api/admin/notifications/test') {
-        const settings = getAllSettings();
-        const notif = createAdminNotification({
+        const settings = await getAllSettings();
+        const notif = await createAdminNotification({
           type: 'test',
           title: 'Prueba de notificación en tiempo real',
           body: '¡Tu sistema de alertas para el Baby Shower de Vicente Ignacio funciona perfecto!'
@@ -482,13 +501,13 @@ const server = http.createServer(async (req, res) => {
 
       const rsvpDelMatch = pathname.match(/^\/api\/admin\/rsvps\/(\d+)$/);
       if (method === 'DELETE' && rsvpDelMatch) {
-        const deleted = deleteRsvp(Number(rsvpDelMatch[1]));
+        const deleted = await deleteRsvp(Number(rsvpDelMatch[1]));
         if (!deleted) return sendJson(res, 404, { error: 'Registro RSVP no encontrado.' });
         return sendJson(res, 200, { ok: true });
       }
 
       if (method === 'GET' && pathname === '/api/admin/export/gifts.csv') {
-        const gifts = getAdminGifts();
+        const gifts = await getAdminGifts();
         const csv = buildCsv(
           ['ID', 'Regalo', 'Categoría', 'Estado', 'Prioridad', 'Invitado', 'Fecha Reserva', 'Rango Precio'],
           gifts.map((g) => [
@@ -511,7 +530,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (method === 'GET' && pathname === '/api/admin/export/rsvps.csv') {
-        const rsvps = getAllRsvps();
+        const rsvps = await getAllRsvps();
         const csv = buildCsv(
           ['Nombre Invitado', 'Asiste', 'Mensaje', 'Fecha'],
           rsvps.map((r) => [
@@ -543,6 +562,15 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`✨ Baby Shower Vicente Ignacio corriendo en http://localhost:${PORT}`);
-});
+initDatabase()
+  .then(() => {
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(
+        `✨ Baby Shower Vicente Ignacio corriendo en http://localhost:${PORT} (BD: ${getDbEngine()})`
+      );
+    });
+  })
+  .catch((err) => {
+    console.error('[Database Init Error]', err);
+    process.exit(1);
+  });
