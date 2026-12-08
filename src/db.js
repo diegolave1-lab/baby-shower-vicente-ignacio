@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS = {
   admin_whatsapp: ''
 };
 
-const CATALOG_VERSION = 'v2_custom_17_gifts';
+const CATALOG_VERSION = 'v2_custom_18_gifts';
 
 const INITIAL_GIFTS = [
   {
@@ -203,6 +203,15 @@ const INITIAL_GIFTS = [
     suggested_brand: 'Uriage · Paris',
     price_range: '',
     reference_url: 'https://www.paris.cl/1era-crema-lavante-para-bebe-500-ml-514961999.html',
+    priority: 'normal'
+  },
+  {
+    name: 'Chupete Avent Ultra Air Animals y Piña',
+    category: 'Alimentación',
+    description: 'Chupetes livianos y respirables Philips Avent Ultra Air que dejan respirar la piel sensible del bebé.',
+    suggested_brand: 'Philips Avent · Falabella',
+    price_range: '',
+    reference_url: 'https://www.falabella.com/falabella-cl/product/126241322/Chupete-Avent-ultra-air-Animals-y-Pina/126241323',
     priority: 'normal'
   }
 ];
