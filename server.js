@@ -11,7 +11,7 @@ import {
   getAdminGifts,
   getGiftStats,
   reserveGiftAtomic,
-  lookupByRut,
+  lookupByName,
   upsertRsvp,
   createGift,
   updateGift,
@@ -29,7 +29,6 @@ import {
   isValidAdminSession,
   deleteAdminSession
 } from './src/db.js';
-import { validateRut } from './src/rut.js';
 import { realtime } from './src/realtime.js';
 import { dispatchExternalNotification } from './src/notify.js';
 import { buildCalendarIcs } from './src/ics.js';
@@ -207,25 +206,15 @@ const server = http.createServer(async (req, res) => {
     if (method === 'POST' && reserveMatch) {
       const giftId = Number(reserveMatch[1]);
       const body = await readJsonBody(req);
-      const guestName = String(body.guestName || '').trim();
-      const phone = String(body.phone || '').trim().slice(0, 40);
-      const message = String(body.message || '').trim().slice(0, 400);
+      const guestName = String(body.guestName || '').trim().replace(/\s+/g, ' ');
 
-      const rutCheck = validateRut(body.rut);
-      if (!rutCheck.valid) {
-        return sendJson(res, 400, { error: rutCheck.error });
-      }
       if (guestName.length < 2) {
-        return sendJson(res, 400, { error: 'Por favor ingresa tu nombre completo.' });
+        return sendJson(res, 400, { error: 'Por favor ingresa tu nombre.' });
       }
 
       const result = reserveGiftAtomic({
         giftId,
-        normalizedRut: rutCheck.normalized,
-        formattedRut: rutCheck.formatted,
-        guestName: guestName.slice(0, 100),
-        phone,
-        message
+        guestName: guestName.slice(0, 100)
       });
 
       if (!result.ok) {
@@ -254,7 +243,6 @@ const server = http.createServer(async (req, res) => {
         metadata: {
           giftId: result.giftAdmin.id,
           giftName: result.giftAdmin.name,
-          rut: rutCheck.formatted,
           guestName
         }
       }).catch(() => {});
@@ -263,33 +251,28 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         gift: result.giftPublic,
         stats: result.stats,
-        rutFormatted: rutCheck.formatted,
         guestName
       });
     }
 
     if (method === 'POST' && pathname === '/api/my-reservation') {
       const body = await readJsonBody(req);
-      const rutCheck = validateRut(body.rut);
-      if (!rutCheck.valid) {
-        return sendJson(res, 400, { error: rutCheck.error });
+      const guestName = String(body.guestName || body.name || '').trim().replace(/\s+/g, ' ');
+      if (guestName.length < 2) {
+        return sendJson(res, 400, { error: 'Por favor ingresa tu nombre para buscar tu reserva.' });
       }
-      const data = lookupByRut(rutCheck.normalized);
+      const data = lookupByName(guestName);
       return sendJson(res, 200, {
-        rutFormatted: rutCheck.formatted,
+        guestName,
         ...data
       });
     }
 
     if (method === 'POST' && pathname === '/api/rsvp') {
       const body = await readJsonBody(req);
-      const rutCheck = validateRut(body.rut);
-      if (!rutCheck.valid) {
-        return sendJson(res, 400, { error: rutCheck.error });
-      }
-      const guestName = String(body.guestName || '').trim();
+      const guestName = String(body.guestName || '').trim().replace(/\s+/g, ' ');
       if (guestName.length < 2) {
-        return sendJson(res, 400, { error: 'Por favor ingresa tu nombre completo.' });
+        return sendJson(res, 400, { error: 'Por favor ingresa tu nombre.' });
       }
       const attending = body.attending === 'no' ? 'no' : 'yes';
       const companions = attending === 'yes' ? Math.max(0, Math.min(8, Number(body.companions || 0))) : 0;
@@ -297,8 +280,6 @@ const server = http.createServer(async (req, res) => {
       const message = String(body.message || '').trim().slice(0, 400);
 
       const { rsvp, notification } = upsertRsvp({
-        normalizedRut: rutCheck.normalized,
-        formattedRut: rutCheck.formatted,
         guestName: guestName.slice(0, 100),
         attending,
         companions,
@@ -313,7 +294,7 @@ const server = http.createServer(async (req, res) => {
         eventType: 'rsvp_received',
         title: notification.title,
         body: notification.body,
-        metadata: { rut: rutCheck.formatted, guestName, attending, companions }
+        metadata: { guestName, attending, companions }
       }).catch(() => {});
 
       return sendJson(res, 200, {
@@ -321,8 +302,7 @@ const server = http.createServer(async (req, res) => {
         rsvp: {
           guest_name: rsvp.guest_name,
           attending: rsvp.attending,
-          companions: rsvp.companions,
-          rutFormatted: rutCheck.formatted
+          companions: rsvp.companions
         }
       });
     }
@@ -511,29 +491,14 @@ const server = http.createServer(async (req, res) => {
       if (method === 'GET' && pathname === '/api/admin/export/gifts.csv') {
         const gifts = getAdminGifts();
         const csv = buildCsv(
-          [
-            'ID',
-            'Regalo',
-            'Categoría',
-            'Estado',
-            'Prioridad',
-            'RUT Invitado',
-            'Nombre Invitado',
-            'Contacto',
-            'Dedicatoria',
-            'Fecha Reserva',
-            'Rango Precio'
-          ],
+          ['ID', 'Regalo', 'Categoría', 'Estado', 'Prioridad', 'Invitado', 'Fecha Reserva', 'Rango Precio'],
           gifts.map((g) => [
             g.id,
             g.name,
             g.category,
             g.status === 'reserved' ? 'No disponible (Reservado)' : 'Disponible',
             g.priority === 'alta' ? 'Alta' : 'Normal',
-            g.reserved_by_rut_formatted || '',
             g.reserved_by_name || '',
-            g.reserved_by_phone || '',
-            g.reserved_message || '',
             g.reserved_at || '',
             g.price_range || ''
           ])
@@ -549,9 +514,8 @@ const server = http.createServer(async (req, res) => {
       if (method === 'GET' && pathname === '/api/admin/export/rsvps.csv') {
         const rsvps = getAllRsvps();
         const csv = buildCsv(
-          ['RUT', 'Nombre Invitado', 'Asiste', 'Acompañantes', 'Total Personas', 'Notas / Alergias', 'Mensaje', 'Fecha'],
+          ['Nombre Invitado', 'Asiste', 'Acompañantes', 'Total Personas', 'Notas / Alergias', 'Mensaje', 'Fecha'],
           rsvps.map((r) => [
-            r.rut_formatted,
             r.guest_name,
             r.attending === 'yes' ? 'Sí' : 'No',
             r.companions,

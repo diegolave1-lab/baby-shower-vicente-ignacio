@@ -1,6 +1,5 @@
 import { apiFetch, subscribeSse } from './api.js';
-import { attachLiveRutFormatter, validateRut } from './rut.js';
-import { playSoftChime, toggleLullaby } from './sound.js';
+import { playSoftChime, startLullaby, stopLullaby, toggleLullaby } from './sound.js';
 import { launchBalloonBurst, spawnBalloon, triggerBearGreeting } from './animations.js';
 
 const state = {
@@ -119,6 +118,13 @@ function navigateTo(path) {
   syncRoute();
 }
 
+function syncMusicButtons(playing) {
+  const navBtn = $('#nav-lullaby-btn');
+  const cardBtn = $('#card-lullaby-btn');
+  if (navBtn) navBtn.textContent = playing ? '🔇 Pausar' : '🎵 Música';
+  if (cardBtn) cardBtn.textContent = playing ? '🔇 Pausar melodía' : '🎵 Melodía de cuna';
+}
+
 async function syncRoute() {
   const adminMode = isAdminPath();
   state.mode = adminMode ? 'admin' : 'guest';
@@ -132,6 +138,7 @@ async function syncRoute() {
 
   if (adminMode) {
     $('#envelope-overlay').classList.add('hidden');
+    stopLullaby(syncMusicButtons);
     if (stopPublicSse) {
       stopPublicSse();
       stopPublicSse = null;
@@ -156,6 +163,7 @@ function maybeShowEnvelope() {
 
   if (alreadyOpened || hasDirectHash) {
     overlay.classList.add('hidden');
+    startLullaby(syncMusicButtons, { fromGesture: false });
     return;
   }
 
@@ -168,7 +176,7 @@ function triggerEnvelopeOpen(scrollToSelector = null) {
   if (overlay.classList.contains('is-opening')) return;
   overlay.classList.add('is-opening');
   sessionStorage.setItem('vicente_envelope_opened', '1');
-  playSoftChime();
+  startLullaby(syncMusicButtons, { fromGesture: true });
 
   setTimeout(() => {
     overlay.classList.add('is-hidden');
@@ -458,48 +466,31 @@ function openReserveModal(giftId) {
   $('#reserve-gift-desc').textContent = gift.description || '';
 
   $('#reserve-form').reset();
-  $('#reserve-rut-status').textContent = '';
-  $('#reserve-rut-status').className = 'rut-status';
   $('#reserve-error').classList.add('hidden');
   $('#reserve-submit-btn').disabled = false;
   $('#reserve-form-step').classList.remove('hidden');
   $('#reserve-success-step').classList.add('hidden');
 
-  // Pre-rellenar RUT o nombre si ya lo ingresó antes en esta sesión
-  const savedRut = sessionStorage.getItem('vicente_guest_rut');
+  // Pre-rellenar nombre si ya lo ingresó antes en esta sesión
   const savedName = sessionStorage.getItem('vicente_guest_name');
-  if (savedRut) {
-    $('#reserve-rut').value = savedRut;
-    $('#reserve-rut').dispatchEvent(new Event('input'));
-  }
   if (savedName) {
     $('#reserve-name').value = savedName;
   }
 
   openModal('reserve-modal');
-  setTimeout(() => $('#reserve-rut').focus(), 60);
+  setTimeout(() => $('#reserve-name').focus(), 60);
 }
 
 async function handleReserveSubmit(ev) {
   ev.preventDefault();
   const giftId = Number($('#reserve-gift-id').value);
-  const rutVal = $('#reserve-rut').value;
   const guestName = $('#reserve-name').value.trim();
-  const phone = $('#reserve-phone').value.trim();
-  const message = $('#reserve-message').value.trim();
   const errEl = $('#reserve-error');
   const submitBtn = $('#reserve-submit-btn');
 
   errEl.classList.add('hidden');
-  const rutCheck = validateRut(rutVal);
-  if (!rutCheck.valid) {
-    errEl.textContent = rutCheck.message;
-    errEl.classList.remove('hidden');
-    $('#reserve-rut').focus();
-    return;
-  }
   if (guestName.length < 2) {
-    errEl.textContent = 'Por favor escribe tu nombre completo.';
+    errEl.textContent = 'Por favor escribe tu nombre.';
     errEl.classList.remove('hidden');
     $('#reserve-name').focus();
     return;
@@ -511,10 +502,9 @@ async function handleReserveSubmit(ev) {
   try {
     const res = await apiFetch(`/api/gifts/${giftId}/reserve`, {
       method: 'POST',
-      body: JSON.stringify({ rut: rutCheck.formatted, guestName, phone, message })
+      body: JSON.stringify({ guestName })
     });
 
-    sessionStorage.setItem('vicente_guest_rut', res.rutFormatted);
     sessionStorage.setItem('vicente_guest_name', res.guestName);
 
     // Actualizar estado local inmediatamente (además llegará por SSE)
@@ -525,14 +515,13 @@ async function handleReserveSubmit(ev) {
 
     // Mostrar comprobante de éxito
     $('#receipt-gift-name').textContent = res.gift.name;
-    $('#receipt-rut').textContent = res.rutFormatted;
     $('#receipt-guest-name').textContent = res.guestName;
 
     const waBtn = $('#receipt-whatsapp-btn');
     const adminWa = (state.settings.admin_whatsapp || '').replace(/\D/g, '');
     if (adminWa) {
       const waText = encodeURIComponent(
-        `¡Hola! Soy ${res.guestName} (RUT ${res.rutFormatted}). Acabo de reservar “${res.gift.name}” en la lista del Baby Shower de ${
+        `¡Hola! Soy ${res.guestName}. Acabo de reservar “${res.gift.name}” en la lista del Baby Shower de ${
           state.settings.baby_short_name || 'Vicente Ignacio'
         }.`
       );
@@ -556,12 +545,11 @@ async function handleReserveSubmit(ev) {
 
 async function handleLookupSubmit(ev) {
   ev.preventDefault();
-  const rutVal = $('#lookup-rut').value;
-  const check = validateRut(rutVal);
+  const guestName = $('#lookup-name').value.trim();
   const resultsEl = $('#lookup-results');
 
-  if (!check.valid) {
-    resultsEl.innerHTML = `<div class="alert-box alert-error">${escapeHtml(check.message)}</div>`;
+  if (guestName.length < 2) {
+    resultsEl.innerHTML = `<div class="alert-box alert-error">Por favor escribe tu nombre para buscar tu reserva.</div>`;
     resultsEl.classList.remove('hidden');
     return;
   }
@@ -572,7 +560,7 @@ async function handleLookupSubmit(ev) {
   try {
     const data = await apiFetch('/api/my-reservation', {
       method: 'POST',
-      body: JSON.stringify({ rut: check.formatted })
+      body: JSON.stringify({ guestName })
     });
 
     const giftsHtml = data.gifts.length
@@ -595,13 +583,13 @@ async function handleLookupSubmit(ev) {
         `
           )
           .join('')
-      : `<div class="alert-box alert-info" style="margin-bottom: 12px;">Aún no tienes regalos reservados con el RUT <strong>${escapeHtml(
-          data.rutFormatted
+      : `<div class="alert-box alert-info" style="margin-bottom: 12px;">Aún no encontramos regalos reservados a nombre de <strong>${escapeHtml(
+          data.guestName
         )}</strong>.</div>`;
 
     const rsvpHtml = data.rsvp
       ? `<div class="alert-box alert-success">
-          <strong>Confirmación de asistencia:</strong> ${
+          <strong>Confirmación de asistencia (${escapeHtml(data.rsvp.guest_name)}):</strong> ${
             data.rsvp.attending === 'yes'
               ? `Asistes (${1 + Number(data.rsvp.companions || 0)} ${
                   1 + Number(data.rsvp.companions || 0) === 1 ? 'persona' : 'personas'
@@ -619,7 +607,6 @@ async function handleLookupSubmit(ev) {
 
 async function handleRsvpSubmit(ev) {
   ev.preventDefault();
-  const rutVal = $('#rsvp-rut').value;
   const guestName = $('#rsvp-name').value.trim();
   const attending = document.querySelector('input[name="attending"]:checked')?.value || 'yes';
   const companions = Number($('#rsvp-companions').value || 0);
@@ -629,13 +616,6 @@ async function handleRsvpSubmit(ev) {
   const submitBtn = $('#rsvp-submit-btn');
 
   feedback.classList.add('hidden');
-  const rutCheck = validateRut(rutVal);
-  if (!rutCheck.valid) {
-    feedback.className = 'alert-box alert-error';
-    feedback.textContent = rutCheck.message;
-    $('#rsvp-rut').focus();
-    return;
-  }
   if (guestName.length < 2) {
     feedback.className = 'alert-box alert-error';
     feedback.textContent = 'Por favor ingresa tu nombre completo.';
@@ -650,7 +630,6 @@ async function handleRsvpSubmit(ev) {
     const res = await apiFetch('/api/rsvp', {
       method: 'POST',
       body: JSON.stringify({
-        rut: rutCheck.formatted,
         guestName,
         attending,
         companions,
@@ -659,7 +638,6 @@ async function handleRsvpSubmit(ev) {
       })
     });
 
-    sessionStorage.setItem('vicente_guest_rut', res.rsvp.rutFormatted);
     sessionStorage.setItem('vicente_guest_name', res.rsvp.guest_name);
 
     feedback.className = 'alert-box alert-success';
@@ -876,7 +854,7 @@ function renderAdminGiftsTable() {
   });
 
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 28px; color: var(--ink-500);">No hay regalos en esta vista.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 28px; color: var(--ink-500);">No hay regalos en esta vista.</td></tr>`;
     return;
   }
 
@@ -900,17 +878,8 @@ function renderAdminGiftsTable() {
           <td>
             ${
               isReserved
-                ? `<span class="rut-mono">${escapeHtml(g.reserved_by_rut_formatted || g.reserved_by_rut || '—')}</span>`
-                : '<span style="color: var(--ink-400);">—</span>'
-            }
-          </td>
-          <td>
-            ${
-              isReserved
                 ? `
                   <div><strong>${escapeHtml(g.reserved_by_name || '')}</strong></div>
-                  ${g.reserved_by_phone ? `<div style="font-size: 12.5px; color: var(--ink-500);">${escapeHtml(g.reserved_by_phone)}</div>` : ''}
-                  ${g.reserved_message ? `<div style="font-size: 12.5px; font-style: italic; color: var(--ink-700); margin-top: 3px;">“${escapeHtml(g.reserved_message)}”</div>` : ''}
                   <div style="font-size: 11.5px; color: var(--ink-400); margin-top: 2px;">${formatDateTimeShort(g.reserved_at)}</div>
                 `
                 : '<span style="color: var(--ink-400);">Sin asignar</span>'
@@ -936,7 +905,7 @@ function renderAdminGiftsTable() {
 function renderAdminRsvpsTable() {
   const tbody = $('#admin-rsvps-tbody');
   if (!state.adminRsvps.length) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 28px; color: var(--ink-500);">Todavía no hay confirmaciones registradas.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 28px; color: var(--ink-500);">Todavía no hay confirmaciones registradas.</td></tr>`;
     return;
   }
 
@@ -946,7 +915,6 @@ function renderAdminRsvpsTable() {
       const totalPeople = yes ? 1 + Number(r.companions || 0) : 0;
       return `
         <tr>
-          <td><span class="rut-mono">${escapeHtml(r.rut_formatted || r.rut)}</span></td>
           <td>
             <strong>${escapeHtml(r.guest_name)}</strong>
             <div style="font-size: 11.5px; color: var(--ink-400);">${formatDateTimeShort(r.updated_at || r.created_at)}</div>
@@ -1036,11 +1004,6 @@ function openAdminGiftModal(gift = null) {
  * EVENT LISTENERS
  * ========================================================================== */
 function bindEvents() {
-  // Formateo RUT en vivo en los 3 campos
-  attachLiveRutFormatter($('#reserve-rut'), $('#reserve-rut-status'));
-  attachLiveRutFormatter($('#rsvp-rut'), $('#rsvp-rut-status'));
-  attachLiveRutFormatter($('#lookup-rut'), $('#lookup-rut-status'));
-
   // Sobre interactivo
   $('#open-envelope-btn').addEventListener('click', () => triggerEnvelopeOpen());
   $('#skip-to-gifts-btn').addEventListener('click', () => triggerEnvelopeOpen('#regalos'));
@@ -1054,12 +1017,7 @@ function bindEvents() {
   });
 
   const handleMusicToggle = () => {
-    toggleLullaby((playing) => {
-      const navBtn = $('#nav-lullaby-btn');
-      const cardBtn = $('#card-lullaby-btn');
-      if (navBtn) navBtn.textContent = playing ? '🔇 Pausar' : '🎵 Música';
-      if (cardBtn) cardBtn.textContent = playing ? '🔇 Pausar melodía' : '🎵 Melodía de cuna';
-    });
+    toggleLullaby(syncMusicButtons);
   };
   $('#nav-lullaby-btn')?.addEventListener('click', handleMusicToggle);
   $('#card-lullaby-btn')?.addEventListener('click', handleMusicToggle);
@@ -1149,13 +1107,12 @@ function bindEvents() {
   [$('#nav-my-reservation'), $('#banner-my-reservation-btn')].forEach((btn) => {
     btn?.addEventListener('click', () => {
       $('#lookup-results').classList.add('hidden');
-      const savedRut = sessionStorage.getItem('vicente_guest_rut');
-      if (savedRut) {
-        $('#lookup-rut').value = savedRut;
-        $('#lookup-rut').dispatchEvent(new Event('input'));
+      const savedName = sessionStorage.getItem('vicente_guest_name');
+      if (savedName) {
+        $('#lookup-name').value = savedName;
       }
       openModal('lookup-modal');
-      setTimeout(() => $('#lookup-rut').focus(), 60);
+      setTimeout(() => $('#lookup-name').focus(), 60);
     });
   });
   $('#lookup-form').addEventListener('submit', handleLookupSubmit);

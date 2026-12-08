@@ -48,7 +48,7 @@
         <span class="wax-seal" aria-hidden="true">V·I</span>
       </button>
 
-      <p class="envelope-hint">Toca el sello dorado para abrir y soltar los globos 🎈</p>
+      <p class="envelope-hint">Toca el sello dorado para abrir la invitación con música y globos 🎈</p>
       <button id="skip-to-gifts-btn" class="envelope-skip" type="button">
         Ir directo a la lista de regalos →
       </button>
@@ -92,7 +92,7 @@
 
             <div class="bear-speech-wrap">
               <div id="bear-speech" class="bear-speech">
-                👋 ¡Hola! Tócame para saludar o revienta los globos 🎈
+                👋 ¡Hola! Tócame para saludar ✨
               </div>
             </div>
 
@@ -262,37 +262,21 @@
             <p class="section-kicker">Confirmación de asistencia</p>
             <h2 class="section-heading">¿Nos acompañas ese día?</h2>
             <p class="section-sub">
-              Ingresa tu RUT para confirmar tu asistencia y dejar un mensajito de bienvenida para Vicente Ignacio.
+              Ingresa tu nombre para confirmar tu asistencia y dejar un mensajito de bienvenida para Vicente Ignacio.
             </p>
           </div>
 
           <form id="rsvp-form" class="form-grid" novalidate>
-            <div class="form-grid-2">
-              <div class="field">
-                <label for="rsvp-rut">Tu RUT *</label>
-                <input
-                  id="rsvp-rut"
-                  name="rut"
-                  type="text"
-                  class="input"
-                  placeholder="Ej: 12.345.678-9"
-                  autocomplete="off"
-                  required
-                />
-                <div id="rsvp-rut-status" class="rut-status"></div>
-              </div>
-
-              <div class="field">
-                <label for="rsvp-name">Nombre completo *</label>
-                <input
-                  id="rsvp-name"
-                  name="guestName"
-                  type="text"
-                  class="input"
-                  placeholder="Ej: Camila Rojas"
-                  required
-                />
-              </div>
+            <div class="field">
+              <label for="rsvp-name">Nombre completo *</label>
+              <input
+                id="rsvp-name"
+                name="guestName"
+                type="text"
+                class="input"
+                placeholder="Ej: Camila Rojas"
+                required
+              />
             </div>
 
             <div class="field">
@@ -363,7 +347,7 @@
             <p class="section-kicker">Lista de regalos en tiempo real</p>
             <h2 class="section-heading">Un cariñito para Vicente Ignacio</h2>
             <p class="section-sub">
-              Tu presencia es nuestro mejor regalo. Si además deseas obsequiarle algo, elige un regalo disponible y asócialo con tu RUT: se marcará automáticamente como no disponible para que no se repitan.
+              Tu presencia es nuestro mejor regalo. Si además deseas obsequiarle algo, elige un regalo disponible e ingresa tu nombre: se marcará automáticamente como no disponible para que no se repitan.
             </p>
 
             <div class="live-sync-row">
@@ -372,7 +356,7 @@
                 <span id="live-indicator-text">Conectado en tiempo real</span>
               </span>
               <button type="button" id="banner-my-reservation-btn" class="btn btn-secondary btn-sm">
-                Consultar mi reserva por RUT
+                Consultar mi reserva
               </button>
             </div>
 
@@ -429,7 +413,7 @@
     <footer class="site-footer">
       <div class="container">
         <p>Baby Shower de <strong data-bind="baby_name">Vicente Ignacio Olave Alzamora</strong></p>
-        <p>Lista actualizada en tiempo real · Los RUTs ingresados son privados y solo visibles para el administrador.</p>
+        <p>Lista actualizada en tiempo real · Los nombres de quienes reservan son privados y solo visibles para el administrador.</p>
         <a href="/admin" id="footer-admin-link" class="footer-admin-link">
           Acceso Administrador
         </a>
@@ -444,7 +428,7 @@
       <section id="admin-login-section" class="admin-login-card">
         <p class="section-kicker">Acceso privado</p>
         <h1>Panel de Administrador</h1>
-        <p>Ingresa la contraseña para ver quién eligió cada regalo (con RUT), recibir alertas en vivo y editar la invitación.</p>
+        <p>Ingresa la contraseña para ver quién eligió cada regalo, recibir alertas en vivo y editar la invitación.</p>
 
         <form id="admin-login-form" class="form-grid" novalidate>
           <div class="field" style="text-align: left;">
@@ -524,7 +508,7 @@
             <span id="tab-unread-pill" class="badge-count hidden">0</span>
           </button>
           <button type="button" class="admin-tab" data-tab="gifts" id="tab-btn-gifts">
-            Regalos y RUTs
+            Regalos y Reservas
           </button>
           <button type="button" class="admin-tab" data-tab="rsvps" id="tab-btn-rsvps">
             Confirmados (RSVP)
@@ -550,10 +534,10 @@
           <div id="admin-notifications-list" class="notif-list"></div>
         </div>
 
-        <!-- Tab 2: Gestión de Regalos y RUTs -->
+        <!-- Tab 2: Gestión de Regalos y Reservas -->
         <div id="admin-tab-gifts" class="admin-panel-box hidden">
           <div class="panel-toolbar">
-            <h2>Lista de Regalos y Reservas por RUT</h2>
+            <h2>Lista de Regalos y Reservas</h2>
             <div class="panel-toolbar-actions">
               <select id="admin-gift-filter" class="select" style="width: auto; padding: 7px 12px; font-size: 13px;">
                 <option value="all">Todos los estados</option>
@@ -575,8 +559,7 @@
                 <tr>
                   <th>Regalo</th>
                   <th>Estado</th>
-                  <th>RUT Invitado</th>
-                  <th>Invitado y Dedicatoria</th>
+                  <th>Reservado por</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
@@ -600,7 +583,6 @@
             <table class="admin-table">
               <thead>
                 <tr>
-                  <th>RUT</th>
                   <th>Invitado</th>
                   <th>Asiste</th>
                   <th>Total Personas</th>
@@ -702,12 +684,12 @@
 
               <div class="form-grid-2">
                 <div class="field">
-                  <label for="set-max-rut">Máximo de regalos por RUT</label>
+                  <label for="set-max-rut">Máximo de regalos por invitado</label>
                   <select id="set-max-rut" name="max_gifts_per_rut" class="select">
-                    <option value="1">1 regalo por RUT (recomendado)</option>
-                    <option value="2">Hasta 2 regalos por RUT</option>
-                    <option value="3">Hasta 3 regalos por RUT</option>
-                    <option value="0">Sin límite por RUT</option>
+                    <option value="1">1 regalo por invitado (recomendado)</option>
+                    <option value="2">Hasta 2 regalos por invitado</option>
+                    <option value="3">Hasta 3 regalos por invitado</option>
+                    <option value="0">Sin límite por invitado</option>
                   </select>
                 </div>
                 <div class="field">
@@ -773,7 +755,7 @@
     </div>
   </main>
 
-  <!-- MODAL: Reservar Regalo con RUT -->
+  <!-- MODAL: Reservar Regalo con Nombre -->
   <div id="reserve-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reserve-modal-title">
     <div class="modal-panel">
       <div class="modal-header">
@@ -792,35 +774,8 @@
           <input type="hidden" id="reserve-gift-id" />
 
           <div class="field">
-            <label for="reserve-rut">Tu RUT * (se asociará a este regalo)</label>
-            <input
-              id="reserve-rut"
-              type="text"
-              class="input"
-              placeholder="Ej: 12.345.678-9"
-              autocomplete="off"
-              required
-            />
-            <div id="reserve-rut-status" class="rut-status"></div>
-          </div>
-
-          <div class="field">
-            <label for="reserve-name">Tu nombre completo *</label>
+            <label for="reserve-name">Tu nombre *</label>
             <input id="reserve-name" type="text" class="input" placeholder="Ej: Francisca Pérez" required />
-          </div>
-
-          <div class="field">
-            <label for="reserve-phone">Teléfono / WhatsApp (opcional)</label>
-            <input id="reserve-phone" type="tel" class="input" placeholder="Ej: +56 9 8765 4321" />
-          </div>
-
-          <div class="field">
-            <label for="reserve-message">Dedicatoria para Vicente Ignacio (opcional)</label>
-            <textarea
-              id="reserve-message"
-              class="textarea"
-              placeholder="Un mensajito con cariño que verán sus papás..."
-            ></textarea>
           </div>
 
           <div id="reserve-error" class="alert-box alert-error hidden"></div>
@@ -851,11 +806,7 @@
             <span id="receipt-gift-name">—</span>
           </div>
           <div class="receipt-row">
-            <span>Asociado al RUT</span>
-            <span id="receipt-rut" class="rut-mono">—</span>
-          </div>
-          <div class="receipt-row">
-            <span>Invitado</span>
+            <span>Reservado por</span>
             <span id="receipt-guest-name">—</span>
           </div>
         </div>
@@ -872,7 +823,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Consultar Mi Reserva por RUT -->
+  <!-- MODAL: Consultar Mi Reserva por Nombre -->
   <div id="lookup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lookup-modal-title">
     <div class="modal-panel">
       <div class="modal-header">
@@ -880,14 +831,13 @@
         <button type="button" class="modal-close" data-close-modal="lookup-modal" aria-label="Cerrar">✕</button>
       </div>
       <p style="margin: 0 0 16px; font-size: 14px; color: var(--ink-500);">
-        Ingresa tu RUT para ver el regalo que reservaste y tu estado de confirmación.
+        Ingresa tu nombre para ver el regalo que reservaste y tu estado de confirmación.
       </p>
 
       <form id="lookup-form" class="form-grid" novalidate>
         <div class="field">
-          <label for="lookup-rut">Tu RUT</label>
-          <input id="lookup-rut" type="text" class="input" placeholder="Ej: 12.345.678-9" required />
-          <div id="lookup-rut-status" class="rut-status"></div>
+          <label for="lookup-name">Tu nombre</label>
+          <input id="lookup-name" type="text" class="input" placeholder="Ej: Francisca Pérez" required />
         </div>
         <button type="submit" class="btn btn-primary">Buscar mi reserva</button>
       </form>

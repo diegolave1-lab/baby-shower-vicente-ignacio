@@ -2,7 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { formatRutDisplay } from './rut.js';
+
+export function normalizeGuestName(name = '') {
+  return String(name)
+    .trim()
+    .replace(/\s+/g, ' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
 
 const DB_PATH = process.env.DB_PATH || path.resolve(process.cwd(), 'data', 'babyshower.db');
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -358,8 +366,7 @@ export function sanitizeGiftForPublic(row) {
 
 export function formatGiftForAdmin(row) {
   return {
-    ...row,
-    reserved_by_rut_formatted: row.reserved_by_rut ? formatRutDisplay(row.reserved_by_rut) : null
+    ...row
   };
 }
 
@@ -395,10 +402,13 @@ export function getGiftStats() {
 }
 
 /**
- * Reserva atómica de un regalo asociándolo al RUT del invitado.
+ * Reserva atómica de un regalo asociándolo al nombre del invitado.
  * Protegida contra condiciones de carrera mediante transacción BEGIN IMMEDIATE.
  */
-export function reserveGiftAtomic({ giftId, normalizedRut, formattedRut, guestName, phone, message }) {
+export function reserveGiftAtomic({ giftId, guestName }) {
+  const cleanName = String(guestName || '').trim().replace(/\s+/g, ' ');
+  const normName = normalizeGuestName(cleanName);
+
   db.exec('BEGIN IMMEDIATE');
   try {
     const gift = db.prepare('SELECT * FROM gifts WHERE id = ?').get(giftId);
@@ -418,24 +428,25 @@ export function reserveGiftAtomic({ giftId, normalizedRut, formattedRut, guestNa
     }
 
     const maxSetting = db.prepare("SELECT value FROM settings WHERE key = 'max_gifts_per_rut'").get();
-    const maxPerRut = Number(maxSetting?.value ?? 1);
+    const maxPerGuest = Number(maxSetting?.value ?? 1);
 
-    if (maxPerRut > 0) {
-      const existing = db
-        .prepare("SELECT id, name FROM gifts WHERE reserved_by_rut = ? AND status = 'reserved'")
-        .all(normalizedRut);
+    if (maxPerGuest > 0) {
+      const reservedRows = db
+        .prepare("SELECT id, name, reserved_by_name FROM gifts WHERE status = 'reserved'")
+        .all();
+      const existing = reservedRows.filter((g) => normalizeGuestName(g.reserved_by_name) === normName);
 
-      if (existing.length >= maxPerRut) {
+      if (existing.length >= maxPerGuest) {
         db.exec('ROLLBACK');
         const names = existing.map((g) => `“${g.name}”`).join(', ');
         return {
           ok: false,
           status: 409,
-          code: 'RUT_LIMIT_REACHED',
+          code: 'GUEST_LIMIT_REACHED',
           error:
-            maxPerRut === 1
-              ? `El RUT ${formattedRut} ya tiene un regalo reservado (${names}). Puedes verificarlo en “Mi Reserva”.`
-              : `El RUT ${formattedRut} ya alcanzó el máximo de ${maxPerRut} regalos reservados (${names}).`
+            maxPerGuest === 1
+              ? `Ya existe un regalo reservado a nombre de ${cleanName} (${names}). Si eres otra persona con el mismo nombre, agrega tu apellido.`
+              : `${cleanName} ya alcanzó el máximo de ${maxPerGuest} regalos reservados (${names}).`
         };
       }
     }
@@ -444,24 +455,18 @@ export function reserveGiftAtomic({ giftId, normalizedRut, formattedRut, guestNa
     db.prepare(
       `UPDATE gifts
        SET status = 'reserved',
-           reserved_by_rut = ?,
+           reserved_by_rut = NULL,
            reserved_by_name = ?,
-           reserved_by_phone = ?,
-           reserved_message = ?,
+           reserved_by_phone = '',
+           reserved_message = '',
            reserved_at = ?
        WHERE id = ? AND status = 'available'`
-    ).run(normalizedRut, guestName, phone || '', message || '', nowIso, giftId);
+    ).run(cleanName, nowIso, giftId);
 
     const updatedGift = db.prepare('SELECT * FROM gifts WHERE id = ?').get(giftId);
 
     const notifTitle = `Nuevo regalo reservado: ${updatedGift.name}`;
-    const notifBodyParts = [
-      `Invitado: ${guestName}`,
-      `RUT: ${formattedRut}`,
-      phone ? `Contacto: ${phone}` : null,
-      message ? `Dedicatoria: “${message}”` : null
-    ].filter(Boolean);
-    const notifBody = notifBodyParts.join('\n');
+    const notifBody = `Invitado: ${cleanName}`;
 
     const notifRes = db
       .prepare(
@@ -474,10 +479,7 @@ export function reserveGiftAtomic({ giftId, normalizedRut, formattedRut, guestNa
         JSON.stringify({
           giftId: updatedGift.id,
           giftName: updatedGift.name,
-          rut: formattedRut,
-          guestName,
-          phone: phone || '',
-          message: message || ''
+          guestName: cleanName
         }),
         nowIso
       );
@@ -503,24 +505,36 @@ export function reserveGiftAtomic({ giftId, normalizedRut, formattedRut, guestNa
   }
 }
 
-export function lookupByRut(normalizedRut) {
-  const gifts = db
-    .prepare("SELECT * FROM gifts WHERE reserved_by_rut = ? AND status = 'reserved' ORDER BY reserved_at DESC")
-    .all(normalizedRut)
-    .map((g) => ({
-      id: g.id,
-      name: g.name,
-      category: g.category,
-      description: g.description,
-      suggested_brand: g.suggested_brand,
-      price_range: g.price_range,
-      reference_url: g.reference_url,
-      reserved_by_name: g.reserved_by_name,
-      reserved_message: g.reserved_message,
-      reserved_at: g.reserved_at
-    }));
+export function lookupByName(rawName) {
+  const norm = normalizeGuestName(rawName);
+  const allReserved = db
+    .prepare("SELECT * FROM gifts WHERE status = 'reserved' ORDER BY reserved_at DESC")
+    .all();
 
-  const rsvpRow = db.prepare('SELECT * FROM rsvps WHERE rut = ?').get(normalizedRut);
+  let matchedGifts = allReserved.filter((g) => normalizeGuestName(g.reserved_by_name) === norm);
+  if (!matchedGifts.length && norm.length >= 3) {
+    matchedGifts = allReserved.filter((g) => normalizeGuestName(g.reserved_by_name).includes(norm));
+  }
+
+  const gifts = matchedGifts.map((g) => ({
+    id: g.id,
+    name: g.name,
+    category: g.category,
+    description: g.description,
+    suggested_brand: g.suggested_brand,
+    price_range: g.price_range,
+    reference_url: g.reference_url,
+    reserved_by_name: g.reserved_by_name,
+    reserved_message: g.reserved_message,
+    reserved_at: g.reserved_at
+  }));
+
+  const allRsvps = db.prepare('SELECT * FROM rsvps ORDER BY updated_at DESC, id DESC').all();
+  let rsvpRow = allRsvps.find((r) => normalizeGuestName(r.guest_name) === norm);
+  if (!rsvpRow && norm.length >= 3) {
+    rsvpRow = allRsvps.find((r) => normalizeGuestName(r.guest_name).includes(norm));
+  }
+
   const rsvp = rsvpRow
     ? {
         guest_name: rsvpRow.guest_name,
@@ -535,11 +549,14 @@ export function lookupByRut(normalizedRut) {
   return { gifts, rsvp };
 }
 
-export function upsertRsvp({ normalizedRut, formattedRut, guestName, attending, companions, dietaryNotes, message }) {
+export function upsertRsvp({ guestName, attending, companions, dietaryNotes, message }) {
+  const cleanName = String(guestName || '').trim().replace(/\s+/g, ' ');
+  const nameKey = `name:${normalizeGuestName(cleanName)}`;
   const nowIso = new Date().toISOString();
+
   db.exec('BEGIN IMMEDIATE');
   try {
-    const existing = db.prepare('SELECT id FROM rsvps WHERE rut = ?').get(normalizedRut);
+    const existing = db.prepare('SELECT id FROM rsvps WHERE rut = ?').get(nameKey);
     db.prepare(
       `INSERT INTO rsvps (rut, guest_name, attending, companions, dietary_notes, message, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -550,15 +567,14 @@ export function upsertRsvp({ normalizedRut, formattedRut, guestName, attending, 
          dietary_notes = excluded.dietary_notes,
          message = excluded.message,
          updated_at = excluded.updated_at`
-    ).run(normalizedRut, guestName, attending, companions, dietaryNotes || '', message || '', nowIso, nowIso);
+    ).run(nameKey, cleanName, attending, companions, dietaryNotes || '', message || '', nowIso, nowIso);
 
-    const saved = db.prepare('SELECT * FROM rsvps WHERE rut = ?').get(normalizedRut);
+    const saved = db.prepare('SELECT * FROM rsvps WHERE rut = ?').get(nameKey);
 
     const statusLabel = attending === 'yes' ? 'Confirmó asistencia' : 'No podrá asistir';
     const totalPeople = attending === 'yes' ? 1 + Number(companions || 0) : 0;
-    const title = existing ? `RSVP actualizado: ${guestName}` : `${statusLabel}: ${guestName}`;
+    const title = existing ? `RSVP actualizado: ${cleanName}` : `${statusLabel}: ${cleanName}`;
     const bodyParts = [
-      `RUT: ${formattedRut}`,
       attending === 'yes'
         ? `Asisten: ${totalPeople} ${totalPeople === 1 ? 'persona' : 'personas'}`
         : 'Estado: No podrá asistir',
@@ -576,8 +592,7 @@ export function upsertRsvp({ normalizedRut, formattedRut, guestName, attending, 
         bodyParts.join('\n'),
         JSON.stringify({
           rsvpId: saved.id,
-          rut: formattedRut,
-          guestName,
+          guestName: cleanName,
           attending,
           companions
         }),
@@ -590,7 +605,7 @@ export function upsertRsvp({ normalizedRut, formattedRut, guestName, attending, 
 
     db.exec('COMMIT');
     return {
-      rsvp: { ...saved, rut_formatted: formatRutDisplay(saved.rut) },
+      rsvp: { ...saved },
       notification: { ...notification }
     };
   } catch (err) {
@@ -676,10 +691,8 @@ export function releaseGift(id) {
          VALUES ('gift_released', ?, ?, ?, 1, ?)`
       ).run(
         `Regalo liberado: ${existing.name}`,
-        `Estaba asociado a ${existing.reserved_by_name || 'invitado'} (${
-          existing.reserved_by_rut ? formatRutDisplay(existing.reserved_by_rut) : 'sin RUT'
-        }). Ahora vuelve a estar disponible.`,
-        JSON.stringify({ giftId: id, previousRut: existing.reserved_by_rut }),
+        `Estaba reservado por ${existing.reserved_by_name || 'un invitado'}. Ahora vuelve a estar disponible.`,
+        JSON.stringify({ giftId: id, previousGuest: existing.reserved_by_name }),
         nowIso
       );
     }
@@ -707,7 +720,7 @@ export function getAllRsvps() {
   return db
     .prepare('SELECT * FROM rsvps ORDER BY updated_at DESC, id DESC')
     .all()
-    .map((r) => ({ ...r, rut_formatted: formatRutDisplay(r.rut) }));
+    .map((r) => ({ ...r }));
 }
 
 export function deleteRsvp(id) {

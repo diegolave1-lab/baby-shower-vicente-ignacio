@@ -20,7 +20,7 @@ const BALLOON_WISHES = [
 const BEAR_MESSAGES = [
   '👋 ¡Hola! Soy el osito de Vicente Ignacio 💙',
   '🧸 ¡Lorena y Diego te esperan el 9 de enero!',
-  '🎈 ¡Toca los globos celestes para reventarlos!',
+  '🎈 ¡Los globos celestes revientan con mensajitos!',
   '✨ ¡Qué alegría celebrar juntos esta espera!',
   '🎁 ¡No olvides revisar la lista de regalos!'
 ];
@@ -43,7 +43,8 @@ export function spawnSparkles(x, y, symbols = ['✨', '💙', '⭐', '☁️']) 
   }
 }
 
-function showPopWish(x, y) {
+function showPopWish(x, y, force = false) {
+  if (!force && document.querySelectorAll('.pop-wish').length >= 3) return;
   const wish = document.createElement('div');
   wish.className = 'pop-wish';
   wish.textContent = BALLOON_WISHES[Math.floor(Math.random() * BALLOON_WISHES.length)];
@@ -79,19 +80,42 @@ export function spawnBalloon(leftPct = null) {
     </div>
   `;
 
-  wrap.addEventListener('click', (ev) => {
-    ev.stopPropagation();
+  let autoPopTimer = null;
+  let cleanupTimer = null;
+
+  const popBalloon = ({ manual = false } = {}) => {
+    if (wrap.dataset.popped === '1' || !wrap.isConnected) return;
+    wrap.dataset.popped = '1';
+    clearTimeout(autoPopTimer);
+    clearTimeout(cleanupTimer);
+
     const rect = wrap.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height * 0.35;
-    playPopSound();
-    spawnSparkles(cx, cy);
-    showPopWish(cx, cy);
+
+    if (manual || (cy > 35 && cy < window.innerHeight - 25)) {
+      playPopSound(!manual);
+      spawnSparkles(cx, cy);
+      showPopWish(cx, cy, manual);
+    }
     wrap.remove();
+  };
+
+  wrap.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    popBalloon({ manual: true });
   });
 
   stage.appendChild(wrap);
-  setTimeout(() => wrap.remove(), dur * 1000 + 200);
+
+  // Reventar automáticamente en un punto aleatorio mientras sube por la pantalla
+  const popFraction = 0.24 + Math.random() * 0.48;
+  const autoPopMs = Math.max(1500, Math.round(dur * 1000 * popFraction));
+  autoPopTimer = setTimeout(() => popBalloon({ manual: false }), autoPopMs);
+  cleanupTimer = setTimeout(() => {
+    clearTimeout(autoPopTimer);
+    wrap.remove();
+  }, dur * 1000 + 200);
 }
 
 export function launchBalloonBurst(count = 8) {
