@@ -223,6 +223,11 @@ function applySettingsToDom(settings) {
     }
   }
 
+  const parkingBox = $('#parking-notice-box');
+  if (parkingBox) {
+    parkingBox.classList.toggle('hidden', !settings.parking_note);
+  }
+
   startCountdown();
 }
 
@@ -435,7 +440,7 @@ function renderGuestRegistry() {
               ${gift.price_range ? `<div><strong>Referencia:</strong> ${escapeHtml(gift.price_range)}</div>` : ''}
               ${
                 gift.reference_url && !isReserved
-                  ? `<div><a href="${escapeHtml(gift.reference_url)}" target="_blank" rel="noopener noreferrer">Ver ejemplo en tienda ↗</a></div>`
+                  ? `<div><a href="${escapeHtml(gift.reference_url)}" target="_blank" rel="noopener noreferrer">Ver producto en tienda ↗</a></div>`
                   : ''
               }
             </div>
@@ -591,9 +596,7 @@ async function handleLookupSubmit(ev) {
       ? `<div class="alert-box alert-success">
           <strong>Confirmación de asistencia (${escapeHtml(data.rsvp.guest_name)}):</strong> ${
             data.rsvp.attending === 'yes'
-              ? `Asistes (${1 + Number(data.rsvp.companions || 0)} ${
-                  1 + Number(data.rsvp.companions || 0) === 1 ? 'persona' : 'personas'
-                })`
+              ? 'Confirmaste que asistirás'
               : 'Indicaste que no podrás asistir'
           }.
         </div>`
@@ -609,7 +612,6 @@ async function handleRsvpSubmit(ev) {
   ev.preventDefault();
   const guestName = $('#rsvp-name').value.trim();
   const attending = document.querySelector('input[name="attending"]:checked')?.value || 'yes';
-  const companions = Number($('#rsvp-companions').value || 0);
   const dietaryNotes = $('#rsvp-dietary').value.trim();
   const message = $('#rsvp-message').value.trim();
   const feedback = $('#rsvp-feedback');
@@ -632,7 +634,6 @@ async function handleRsvpSubmit(ev) {
       body: JSON.stringify({
         guestName,
         attending,
-        companions,
         dietaryNotes,
         message
       })
@@ -796,11 +797,8 @@ function renderAdminAll() {
   $('#kpi-available').textContent = String(available);
 
   const attendingRsvps = state.adminRsvps.filter((r) => r.attending === 'yes');
-  const totalPeople = attendingRsvps.reduce((acc, r) => acc + 1 + Number(r.companions || 0), 0);
-  $('#kpi-people').textContent = String(totalPeople);
-  $('#kpi-people-sub').textContent = `${attendingRsvps.length} confirmaciones · ${
-    state.adminRsvps.length - attendingRsvps.length
-  } no asisten`;
+  $('#kpi-people').textContent = String(attendingRsvps.length);
+  $('#kpi-people-sub').textContent = `${state.adminRsvps.length - attendingRsvps.length} no asisten`;
 
   $('#kpi-unread').textContent = String(state.adminUnread);
   $('#admin-guests-online').textContent = String(state.adminGuestsOnline);
@@ -905,14 +903,13 @@ function renderAdminGiftsTable() {
 function renderAdminRsvpsTable() {
   const tbody = $('#admin-rsvps-tbody');
   if (!state.adminRsvps.length) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 28px; color: var(--ink-500);">Todavía no hay confirmaciones registradas.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 28px; color: var(--ink-500);">Todavía no hay confirmaciones registradas.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = state.adminRsvps
     .map((r) => {
       const yes = r.attending === 'yes';
-      const totalPeople = yes ? 1 + Number(r.companions || 0) : 0;
       return `
         <tr>
           <td>
@@ -924,7 +921,6 @@ function renderAdminRsvpsTable() {
               ${yes ? 'Sí asiste' : 'No asiste'}
             </span>
           </td>
-          <td>${yes ? `${totalPeople} ${totalPeople === 1 ? 'persona' : 'personas'}` : '0'}</td>
           <td>
             ${r.dietary_notes ? `<div style="font-size: 12.5px;"><strong>Nota:</strong> ${escapeHtml(r.dietary_notes)}</div>` : ''}
             ${r.message ? `<div style="font-size: 12.5px; font-style: italic;">“${escapeHtml(r.message)}”</div>` : ''}
@@ -943,9 +939,9 @@ function renderAdminSharePreview() {
   const inviteUrl = `${window.location.origin}/`;
   const text = `✨ ¡Te invitamos al Baby Shower de ${s.baby_name || 'Vicente Ignacio Olave Alzamora'}! 🧸☁️\n\n📅 ${formatDateSpanish(
     s.event_date
-  )} · ${s.event_time || '16:00'} hrs\n📍 ${s.event_location_name || ''}${
+  )} · ${s.event_time || '16:30'} hrs\n📍 ${s.event_location_name || ''}${
     s.event_address ? ` — ${s.event_address}` : ''
-  }\n\nAbre tu invitación interactiva, confirma tu asistencia y elige un regalo disponible en tiempo real aquí:\n${inviteUrl}`;
+  }${s.parking_note ? `\n🅿️ ${s.parking_note}` : ''}\n\nAbre tu invitación interactiva, confirma tu asistencia y elige un regalo disponible en tiempo real aquí:\n${inviteUrl}`;
   const preview = $('#admin-share-preview');
   if (preview) preview.textContent = text;
 }

@@ -211,7 +211,7 @@
               <div class="detail-item">
                 <div class="detail-label">Dónde</div>
                 <div class="detail-value" data-bind="event_location_name">Francisco Puelma N°26, Providencia</div>
-                <div class="detail-sub" data-bind="event_address">Depto. 301, Torre 30 · Providencia</div>
+                <div class="detail-sub" data-bind="event_address">Sala de Eventos</div>
               </div>
 
               <div class="detail-item">
@@ -219,6 +219,11 @@
                 <div class="detail-value" data-bind="dress_code">Cómodo · Tonos suaves</div>
                 <div class="detail-sub" data-bind="rsvp_deadline">Confirma tu asistencia abajo</div>
               </div>
+            </div>
+
+            <div class="parking-notice" id="parking-notice-box">
+              <span class="parking-badge" aria-hidden="true">🅿️ Estacionamiento</span>
+              <span data-bind="parking_note">Entrada al estacionamiento por Francisco Puelma, antes de llegar a Inés Matte Urrejola.</span>
             </div>
 
             <!-- Acciones de la invitación -->
@@ -293,18 +298,7 @@
               </div>
             </div>
 
-            <div id="rsvp-attending-extra" class="form-grid-2">
-              <div class="field">
-                <label for="rsvp-companions">Acompañantes adicionales</label>
-                <select id="rsvp-companions" name="companions" class="select">
-                  <option value="0">Solo yo (0 acompañantes)</option>
-                  <option value="1">1 acompañante (2 personas)</option>
-                  <option value="2">2 acompañantes (3 personas)</option>
-                  <option value="3">3 acompañantes (4 personas)</option>
-                  <option value="4">4 acompañantes (5 personas)</option>
-                </select>
-              </div>
-
+            <div id="rsvp-attending-extra">
               <div class="field">
                 <label for="rsvp-dietary">Restricción alimentaria (opcional)</label>
                 <input
@@ -490,9 +484,9 @@
             <div class="kpi-sub" id="kpi-available-sub">Listos para elegir</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Asistentes Confirmados</div>
+            <div class="kpi-label">Invitados Confirmados</div>
             <div class="kpi-value" id="kpi-people">0</div>
-            <div class="kpi-sub" id="kpi-people-sub">0 familias confirmadas</div>
+            <div class="kpi-sub" id="kpi-people-sub">0 no asisten</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Alertas Sin Leer</div>
@@ -585,7 +579,6 @@
                 <tr>
                   <th>Invitado</th>
                   <th>Asiste</th>
-                  <th>Total Personas</th>
                   <th>Notas / Mensaje</th>
                   <th>Acción</th>
                 </tr>
@@ -661,9 +654,14 @@
                   <input id="set-location" name="event_location_name" type="text" class="input" />
                 </div>
                 <div class="field">
-                  <label for="set-address">Dirección</label>
+                  <label for="set-address">Sector / Sala</label>
                   <input id="set-address" name="event_address" type="text" class="input" />
                 </div>
+              </div>
+
+              <div class="field">
+                <label for="set-parking">Nota de estacionamiento</label>
+                <input id="set-parking" name="parking_note" type="text" class="input" placeholder="Ej: Entrada al estacionamiento por..." />
               </div>
 
               <div class="form-grid-2">

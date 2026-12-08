@@ -698,6 +698,37 @@
   line-height: 1.4;
 }
 
+.parking-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+  margin: -10px 0 24px;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px dashed #8bc0e2;
+  color: var(--ink-700);
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: center;
+  box-shadow: var(--shadow-xs);
+}
+
+.parking-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--sky-100);
+  color: var(--sky-700);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 .invitation-actions {
   display: flex;
   flex-wrap: wrap;

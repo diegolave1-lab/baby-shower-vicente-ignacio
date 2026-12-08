@@ -275,7 +275,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'Por favor ingresa tu nombre.' });
       }
       const attending = body.attending === 'no' ? 'no' : 'yes';
-      const companions = attending === 'yes' ? Math.max(0, Math.min(8, Number(body.companions || 0))) : 0;
+      const companions = 0;
       const dietaryNotes = String(body.dietaryNotes || '').trim().slice(0, 200);
       const message = String(body.message || '').trim().slice(0, 400);
 
@@ -294,15 +294,14 @@ const server = http.createServer(async (req, res) => {
         eventType: 'rsvp_received',
         title: notification.title,
         body: notification.body,
-        metadata: { guestName, attending, companions }
+        metadata: { guestName, attending }
       }).catch(() => {});
 
       return sendJson(res, 200, {
         ok: true,
         rsvp: {
           guest_name: rsvp.guest_name,
-          attending: rsvp.attending,
-          companions: rsvp.companions
+          attending: rsvp.attending
         }
       });
     }
@@ -514,12 +513,10 @@ const server = http.createServer(async (req, res) => {
       if (method === 'GET' && pathname === '/api/admin/export/rsvps.csv') {
         const rsvps = getAllRsvps();
         const csv = buildCsv(
-          ['Nombre Invitado', 'Asiste', 'Acompañantes', 'Total Personas', 'Notas / Alergias', 'Mensaje', 'Fecha'],
+          ['Nombre Invitado', 'Asiste', 'Notas / Alergias', 'Mensaje', 'Fecha'],
           rsvps.map((r) => [
             r.guest_name,
             r.attending === 'yes' ? 'Sí' : 'No',
-            r.companions,
-            r.attending === 'yes' ? 1 + Number(r.companions || 0) : 0,
             r.dietary_notes || '',
             r.message || '',
             r.updated_at || r.created_at

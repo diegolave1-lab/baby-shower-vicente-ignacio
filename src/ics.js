@@ -18,6 +18,7 @@ export function buildCalendarIcs(settings) {
   const location = [settings.event_location_name, settings.event_address].filter(Boolean).join(' - ');
   const description = [
     settings.welcome_message || '¡Te esperamos para celebrar la pronta llegada de Vicente Ignacio!',
+    settings.parking_note ? `Estacionamiento: ${settings.parking_note}` : '',
     settings.event_maps_url ? `Mapa: ${settings.event_maps_url}` : ''
   ]
     .filter(Boolean)

@@ -27,7 +27,8 @@ const DEFAULT_SETTINGS = {
   event_date: '2027-01-09',
   event_time: '16:30',
   event_location_name: 'Francisco Puelma N°26, Providencia',
-  event_address: 'Depto. 301, Torre 30 · Providencia',
+  event_address: 'Sala de Eventos',
+  parking_note: 'Entrada al estacionamiento por Francisco Puelma, antes de llegar a Inés Matte Urrejola.',
   event_maps_url: 'https://www.google.com/maps/search/?api=1&query=Francisco+Puelma+26,+Providencia,+Santiago,+Chile',
   welcome_message:
     'Una pequeña estrella está por iluminar nuestras vidas. Queremos compartir contigo la alegría de esperar a nuestro amado Vicente Ignacio en una tarde llena de cariño, risas y buenos deseos.',
@@ -39,168 +40,132 @@ const DEFAULT_SETTINGS = {
   admin_whatsapp: ''
 };
 
+const CATALOG_VERSION = 'v2_custom_13_gifts';
+
 const INITIAL_GIFTS = [
   {
-    name: 'Pañales Recién Nacido (Pack Grande)',
+    name: 'Pack 3 de Tuto Celeste Bebé Niño',
     category: 'Ropa y Pañales',
-    description: 'Pañales talla RN (hasta 4,5 kg), hipoalergénicos y suaves para sus primeros días.',
-    suggested_brand: 'Huggies Natural Care / Pampers Confort Sec',
-    price_range: '$15.000 – $22.000',
-    reference_url: '',
+    description: 'Pack de 3 tutos suaves en tonos celestes para acompañar a Vicente Ignacio en sus primeros meses.',
+    suggested_brand: 'Opaline · Falabella',
+    price_range: '',
+    reference_url: 'https://www.falabella.com/falabella-cl/product/155576756/pack-3-de-tuto-celeste-bebe-nino/155576757',
+    priority: 'normal'
+  },
+  {
+    name: 'Mochila Maternal Praga V2 Greige',
+    category: 'Paseo y Viaje',
+    description:
+      'Mochila maternal organizadora color greige con bolsillos térmicos frontales, cambiador, porta mamaderas térmico y portachupetes.',
+    suggested_brand: 'Carestino',
+    price_range: '',
+    reference_url: 'https://www.carestino.cl/producto/mochila-maternal-praga-v2-greige',
     priority: 'alta'
   },
   {
-    name: 'Pañales Talla P (Pack Grande)',
+    name: 'Pack 4 Bodys Algodón Bebé Niño Carter’s',
     category: 'Ropa y Pañales',
-    description: 'Pañales talla P (4 a 7,5 kg), ideales para acompañarlo en sus primeros meses.',
-    suggested_brand: 'Huggies Natural Care / Babysec Premium',
-    price_range: '$16.000 – $24.000',
-    reference_url: '',
-    priority: 'alta'
-  },
-  {
-    name: 'Set de Toallitas Húmedas Sin Perfume (Pack x6)',
-    category: 'Baño y Cuidado',
-    description: 'Toallitas con 99% agua purificada, sin alcohol ni fragancias, para piel sensible.',
-    suggested_brand: 'WaterWipes / Huggies Puro y Natural',
-    price_range: '$12.000 – $18.000',
-    reference_url: '',
-    priority: 'alta'
-  },
-  {
-    name: 'Coche de Paseo Compacto',
-    category: 'Paseo y Viaje',
-    description: 'Coche plegable liviano con reclinado completo y toldo con filtro UV para paseos cómodos.',
-    suggested_brand: 'Infanti / Joie / Chicco',
-    price_range: '$90.000 – $160.000',
-    reference_url: '',
-    priority: 'alta'
-  },
-  {
-    name: 'Mochila Portabebé Ergonómica',
-    category: 'Paseo y Viaje',
-    description: 'Portabebé ergonómico que respeta la postura en M de sus piernitas desde los primeros meses.',
-    suggested_brand: 'Ergobaby / Boba / Infanti',
-    price_range: '$45.000 – $85.000',
-    reference_url: '',
+    description: 'Pack de 4 bodys de algodón suave para bebé niño, cómodos y prácticos para el uso diario.',
+    suggested_brand: 'Carter’s · Falabella',
+    price_range: '',
+    reference_url: 'https://www.falabella.com/falabella-cl/product/17643027/pack-4-bodys-algodon-bebe-nino-carter-s/17643032',
     priority: 'normal'
   },
   {
-    name: 'Bolso Maternal Organizador',
-    category: 'Paseo y Viaje',
-    description: 'Mochila maternal con mudador portátil incluido y compartimentos térmicos para mamaderas.',
-    suggested_brand: 'Tonos neutros / celeste o beige',
-    price_range: '$28.000 – $48.000',
-    reference_url: '',
-    priority: 'normal'
-  },
-  {
-    name: 'Monitor de Bebé con Cámara',
-    category: 'Dormitorio',
-    description: 'Cámara con visión nocturna y audio bidireccional para cuidar sus siestas con tranquilidad.',
-    suggested_brand: 'Motorola / VTech / Tapo',
-    price_range: '$45.000 – $75.000',
-    reference_url: '',
-    priority: 'alta'
-  },
-  {
-    name: 'Saco de Dormir de Algodón (0–6 meses)',
-    category: 'Dormitorio',
-    description: 'Saquito respirable 100% algodón para dormir seguro y abrigadito toda la noche.',
-    suggested_brand: 'Carter’s / Pillín / Bebé Urbano',
-    price_range: '$20.000 – $32.000',
-    reference_url: '',
-    priority: 'normal'
-  },
-  {
-    name: 'Manta Tejida de Algodón o Muselina',
-    category: 'Dormitorio',
-    description: 'Mantita liviana y suave en tonos celeste pastel, crema o arena para acurrucarlo.',
-    suggested_brand: 'Algodón orgánico / Muselina bambú',
-    price_range: '$18.000 – $30.000',
-    reference_url: '',
-    priority: 'normal'
-  },
-  {
-    name: 'Móvil Musical para Cuna',
-    category: 'Dormitorio',
-    description: 'Móvil de nubes, estrellitas u ositos con melodías suaves para acompañar la hora de dormir.',
-    suggested_brand: 'Fisher-Price / Tiny Love / Artesanal',
-    price_range: '$25.000 – $42.000',
-    reference_url: '',
-    priority: 'normal'
-  },
-  {
-    name: 'Bañera Plegable con Termómetro',
-    category: 'Baño y Cuidado',
-    description: 'Bañera plegable con cojín reductor de recién nacido y sensor de temperatura del agua.',
-    suggested_brand: 'Stokke / Infanti / Bebesit',
-    price_range: '$30.000 – $55.000',
-    reference_url: '',
-    priority: 'alta'
-  },
-  {
-    name: 'Set de Toallas con Capucha (x2)',
-    category: 'Baño y Cuidado',
-    description: 'Toallas 100% algodón con capucha de osito para envolverlo tibiecito al salir del baño.',
-    suggested_brand: 'Carter’s / H&M Baby / Colloky',
-    price_range: '$16.000 – $26.000',
-    reference_url: '',
-    priority: 'normal'
-  },
-  {
-    name: 'Kit de Higiene y Termómetro Digital',
-    category: 'Baño y Cuidado',
-    description: 'Estuche con cepillo de cerdas suaves, cortaúñas de bebé, aspirador nasal y termómetro.',
-    suggested_brand: 'Chicco / Safety 1st / Philips Avent',
-    price_range: '$18.000 – $32.000',
-    reference_url: '',
-    priority: 'normal'
-  },
-  {
-    name: 'Cojín de Lactancia Ergonómico',
-    category: 'Alimentación',
-    description: 'Cojín firme con funda lavable de algodón para hacer más cómoda cada toma.',
-    suggested_brand: 'Boppy / Infanti / Artesanal',
-    price_range: '$22.000 – $38.000',
-    reference_url: '',
-    priority: 'alta'
-  },
-  {
-    name: 'Set de Mamaderas Anticólicos',
-    category: 'Alimentación',
-    description: 'Pack de mamaderas libres de BPA con válvula anticólicos y tetina flujo recién nacido.',
-    suggested_brand: 'Philips Avent / Dr. Brown’s / Tommee Tippee',
-    price_range: '$22.000 – $36.000',
-    reference_url: '',
-    priority: 'normal'
-  },
-  {
-    name: 'Esterilizador de Mamaderas',
-    category: 'Alimentación',
-    description: 'Esterilizador a vapor para microondas o eléctrico, práctico y rápido para uso diario.',
-    suggested_brand: 'Philips Avent / Chicco',
-    price_range: '$28.000 – $55.000',
-    reference_url: '',
-    priority: 'normal'
-  },
-  {
-    name: 'Set de Ropita de Algodón (Talla 0–3 o 3–6 meses)',
+    name: 'Pack 5 Bodys Algodón Bebé Niño Carter’s',
     category: 'Ropa y Pañales',
-    description: 'Bodys manga larga/corta, ositos o piluchos de algodón suave con broches cómodos.',
-    suggested_brand: 'Carter’s / Pillín / Colloky / Limonada',
-    price_range: '$18.000 – $35.000',
-    reference_url: '',
+    description: 'Pack de 5 bodys de algodón bebé niño con broches cómodos y telas suaves para su piel.',
+    suggested_brand: 'Carter’s · Falabella',
+    price_range: '',
+    reference_url: 'https://www.falabella.com/falabella-cl/product/17722897/pack-5-bodys-algodon-bebe-nino-carters/17722898',
     priority: 'normal'
   },
   {
-    name: 'Gimnasio de Actividades y Alfombra Sensorial',
-    category: 'Estimulación',
-    description: 'Alfombra acolchada con arcos colgantes y texturas para estimular sus sentidos y motricidad.',
-    suggested_brand: 'Fisher-Price / Tiny Love / Skip Hop',
-    price_range: '$35.000 – $65.000',
-    reference_url: '',
+    name: 'Toallas Húmedas Aquababy 99% Agua (Caja x12 · 720 uds)',
+    category: 'Baño y Cuidado',
+    description: 'Caja con 12 paquetes de 60 toallitas húmedas (720 unidades en total), fórmula 99% agua para piel sensible.',
+    suggested_brand: 'Aqua Baby · Falabella',
+    price_range: '',
+    reference_url: 'https://www.falabella.com/falabella-cl/product/145555641/Toalla-Humeda-Aquababy-60-Agua-(X12)/145555642',
+    priority: 'alta'
+  },
+  {
+    name: 'Calentador de Mamadera 4 en 1',
+    category: 'Alimentación',
+    description: 'Calentador de mamaderas 4 en 1 práctico y seguro para entibiar la leche a la temperatura ideal.',
+    suggested_brand: 'Balia · Falabella',
+    price_range: '',
+    reference_url: 'https://www.falabella.com/falabella-cl/product/152180892/calentador-de-mamadera-4-en-1/152180894',
+    priority: 'alta'
+  },
+  {
+    name: 'Bolsas de Leche con Boquilla y Sensor de Temperatura (60 uds)',
+    category: 'Alimentación',
+    description: 'Pack de 60 bolsas para almacenar leche materna con boquilla práctica antiderrames y sensor de temperatura.',
+    suggested_brand: 'Momcozy · Falabella',
+    price_range: '',
+    reference_url:
+      'https://www.falabella.com/falabella-cl/product/80141793/bolsas-leche-con-boquilla-y-sensor-de-temperatura-60-uds-momcozy/80141793',
     priority: 'normal'
+  },
+  {
+    name: 'Termómetro Bebé Frente y Oído',
+    category: 'Baño y Cuidado',
+    description: 'Termómetro digital para bebé de medición rápida y precisa en frente y oído.',
+    suggested_brand: 'Balia · Falabella',
+    price_range: '',
+    reference_url: 'https://www.falabella.com/falabella-cl/product/152195838/termometro-frente-y-oido/152195839',
+    priority: 'normal'
+  },
+  {
+    name: 'Bañera Plegable Portátil con Cojín y Termómetro (Azul)',
+    category: 'Baño y Cuidado',
+    description: 'Bañera plegable portátil color azul con cojín reductor y termómetro integrado para la hora del baño.',
+    suggested_brand: 'Vidita · Falabella',
+    price_range: '',
+    reference_url:
+      'https://www.falabella.com/falabella-cl/product/139611764/Banera-Tina-Bano-Bebe-Plegable-Portatil-Con-Cojin-Termometro-Azul/139611765',
+    priority: 'alta'
+  },
+  {
+    name: 'Set de Regalo 4 Mamaderas Natural, Chupete y Cepillo (SCD838/11)',
+    category: 'Alimentación',
+    description:
+      'Set completo Philips Avent Natural anticólicos con 4 mamaderas, chupete anatómico y cepillo limpiador.',
+    suggested_brand: 'Philips Avent · Falabella',
+    price_range: '',
+    reference_url:
+      'https://www.falabella.com/falabella-cl/product/80144082/set-de-regalo-4-mamaderas-natural-chupete-y-cepillo-avent-scd838-11/80144082',
+    priority: 'alta'
+  },
+  {
+    name: 'Set 8 Piezas Baby Gift Celeste Mickey Árboles',
+    category: 'Ropa y Pañales',
+    description: 'Caja de regalo Disney Mickey en tonos celestes con 8 accesorios esenciales para recién nacido.',
+    suggested_brand: 'Bambino · Falabella',
+    price_range: '',
+    reference_url:
+      'https://www.falabella.com/falabella-cl/product/142125914/Set-8-Piezas-Baby-Gift-Celeste-Mickey-Arboles-Nino/142125915',
+    priority: 'normal'
+  },
+  {
+    name: 'Estuche Recién Nacido (Aceite, 1ra Colonia, Baby Wash, Emulsionado y Gloss)',
+    category: 'Baño y Cuidado',
+    description: 'Estuche completo de cuidado diario para recién nacido con aceite infantil, primera colonia, baby wash, emulsionado y gloss.',
+    suggested_brand: 'Simond’s · Preunic',
+    price_range: '',
+    reference_url:
+      'https://preunic.cl/products/estuche-recien-nacido-aceite-infantil-1ra-colonia-baby-wash-emulsionado-y-gloss',
+    priority: 'normal'
+  },
+  {
+    name: 'Pack 18 Piezas Ropa Bebé (0–3 meses)',
+    category: 'Ropa y Pañales',
+    description: 'Set completo de 18 piezas de ropita y accesorios esenciales para recién nacido (talla 0 a 3 meses).',
+    suggested_brand: 'Falabella',
+    price_range: '',
+    reference_url: 'https://www.falabella.com/falabella-cl/product/154299642/pack-18-piezas-0-3-meses/154299643',
+    priority: 'alta'
   }
 ];
 
@@ -289,25 +254,53 @@ export function initDatabase() {
     insertSetting.run('admin_password_hash', hashPassword(initialPassword));
   }
 
-  // Sembrar catálogo inicial solo si la tabla gifts está vacía
-  const giftCount = db.prepare('SELECT COUNT(*) as count FROM gifts').get();
-  if (Number(giftCount.count) === 0) {
+  // Migración única hacia la lista personalizada de 10 regalos y dirección Sala de Eventos
+  const currentCatalog = db.prepare("SELECT value FROM settings WHERE key = 'catalog_version'").get();
+  if (currentCatalog?.value !== CATALOG_VERSION) {
     const insertGift = db.prepare(`
       INSERT INTO gifts (name, category, description, suggested_brand, price_range, reference_url, priority, sort_order)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    INITIAL_GIFTS.forEach((gift, index) => {
-      insertGift.run(
-        gift.name,
-        gift.category,
-        gift.description,
-        gift.suggested_brand,
-        gift.price_range,
-        gift.reference_url,
-        gift.priority,
-        index + 1
-      );
-    });
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('DELETE FROM gifts').run();
+      INITIAL_GIFTS.forEach((gift, index) => {
+        insertGift.run(
+          gift.name,
+          gift.category,
+          gift.description,
+          gift.suggested_brand,
+          gift.price_range,
+          gift.reference_url,
+          gift.priority,
+          index + 1
+        );
+      });
+
+      const oldAddr = db.prepare("SELECT value FROM settings WHERE key = 'event_address'").get();
+      if (!oldAddr || oldAddr.value === 'Depto. 301, Torre 30 · Providencia') {
+        db.prepare(
+          `INSERT INTO settings (key, value) VALUES ('event_address', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+        ).run(DEFAULT_SETTINGS.event_address);
+      }
+
+      db.prepare(
+        `INSERT INTO settings (key, value) VALUES ('parking_note', ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      ).run(DEFAULT_SETTINGS.parking_note);
+
+      db.prepare(
+        `INSERT INTO settings (key, value) VALUES ('catalog_version', ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      ).run(CATALOG_VERSION);
+      db.exec('COMMIT');
+    } catch (err) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {}
+      throw err;
+    }
   }
 }
 
@@ -315,6 +308,7 @@ export function getAllSettings({ includeSecrets = false } = {}) {
   const rows = db.prepare('SELECT key, value FROM settings').all();
   const obj = {};
   for (const row of rows) {
+    if (row.key === 'catalog_version') continue;
     if (!includeSecrets && row.key === 'admin_password_hash') continue;
     obj[row.key] = row.value;
   }
@@ -572,12 +566,9 @@ export function upsertRsvp({ guestName, attending, companions, dietaryNotes, mes
     const saved = db.prepare('SELECT * FROM rsvps WHERE rut = ?').get(nameKey);
 
     const statusLabel = attending === 'yes' ? 'Confirmó asistencia' : 'No podrá asistir';
-    const totalPeople = attending === 'yes' ? 1 + Number(companions || 0) : 0;
     const title = existing ? `RSVP actualizado: ${cleanName}` : `${statusLabel}: ${cleanName}`;
     const bodyParts = [
-      attending === 'yes'
-        ? `Asisten: ${totalPeople} ${totalPeople === 1 ? 'persona' : 'personas'}`
-        : 'Estado: No podrá asistir',
+      attending === 'yes' ? 'Estado: Sí asiste' : 'Estado: No podrá asistir',
       dietaryNotes ? `Nota / Alergias: ${dietaryNotes}` : null,
       message ? `Mensaje para Vicente: “${message}”` : null
     ].filter(Boolean);
