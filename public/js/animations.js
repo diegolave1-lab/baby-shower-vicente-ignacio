@@ -10,7 +10,7 @@ const BALLOON_PALETTE = [
 
 const BALLOON_WISHES = [
   '¡Te esperamos, Vicente Ignacio! 💙',
-  '¡9 de enero · 16:30 hrs! 🎈',
+  '¡9 de enero · 17:00 hrs! 🎈',
   '¡Lorena & Diego felices! ✨',
   '¡Una estrellita celeste en camino! ⭐',
   '¡Nos vemos en Providencia! 🧸',

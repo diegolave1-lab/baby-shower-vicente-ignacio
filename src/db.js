@@ -25,7 +25,7 @@ const DEFAULT_SETTINGS = {
   baby_short_name: 'Vicente Ignacio',
   parents_names: 'Lorena Alzamora & Diego Olave',
   event_date: '2027-01-09',
-  event_time: '16:30',
+  event_time: '17:00',
   event_location_name: 'Francisco Puelma N°26, Providencia',
   event_address: 'Sala de Eventos',
   parking_note: 'Entrada al estacionamiento por Francisco Puelma, antes de llegar a Inés Matte Urrejola.',
@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS = {
   admin_whatsapp: ''
 };
 
-const CATALOG_VERSION = 'v2_custom_16_gifts';
+const CATALOG_VERSION = 'v2_custom_17_gifts';
 
 const INITIAL_GIFTS = [
   {
@@ -195,6 +195,15 @@ const INITIAL_GIFTS = [
     price_range: '',
     reference_url: 'https://mamasmateas.com/products/set-de-esenciales-para-recien-nacido?variant=46789065900282',
     priority: 'normal'
+  },
+  {
+    name: '1era Crema Lavante para Bebé 500 ml',
+    category: 'Baño y Cuidado',
+    description: 'Crema lavante suave para cuerpo y rostro de piel sensible del bebé, ideal para uso diario (500 ml).',
+    suggested_brand: 'Uriage · Paris',
+    price_range: '',
+    reference_url: 'https://www.paris.cl/1era-crema-lavante-para-bebe-500-ml-514961999.html',
+    priority: 'normal'
   }
 ];
 
@@ -283,7 +292,7 @@ export function initDatabase() {
     insertSetting.run('admin_password_hash', hashPassword(initialPassword));
   }
 
-  // Migración hacia la lista personalizada y dirección Sala de Eventos (sin borrar reservas si ya está en v2)
+  // Migración hacia la lista personalizada, horario 17:00 y dirección Sala de Eventos (sin borrar reservas si ya está en v2)
   const currentCatalog = db.prepare("SELECT value FROM settings WHERE key = 'catalog_version'").get();
   if (currentCatalog?.value !== CATALOG_VERSION) {
     const insertGift = db.prepare(`
@@ -337,6 +346,14 @@ export function initDatabase() {
           `INSERT INTO settings (key, value) VALUES ('event_address', ?)
            ON CONFLICT(key) DO UPDATE SET value = excluded.value`
         ).run(DEFAULT_SETTINGS.event_address);
+      }
+
+      const oldTime = db.prepare("SELECT value FROM settings WHERE key = 'event_time'").get();
+      if (!oldTime || oldTime.value === '16:30') {
+        db.prepare(
+          `INSERT INTO settings (key, value) VALUES ('event_time', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+        ).run(DEFAULT_SETTINGS.event_time);
       }
 
       db.prepare(

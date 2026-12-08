@@ -211,7 +211,7 @@ function applySettingsToDom(settings) {
   if (dateEl) dateEl.textContent = formatDateSpanish(settings.event_date);
 
   const timeEl = $('#event-time-formatted');
-  if (timeEl) timeEl.textContent = settings.event_time ? `${settings.event_time} hrs` : 'Hora por confirmar';
+  if (timeEl) timeEl.textContent = settings.event_time ? `A partir de las ${settings.event_time} hrs` : 'Hora por confirmar';
 
   const mapsBtn = $('#btn-open-maps');
   if (mapsBtn) {
@@ -236,10 +236,10 @@ function startCountdown() {
 
   const tick = () => {
     const dateStr = state.settings.event_date || '2027-01-09';
-    const timeStr = state.settings.event_time || '16:30';
+    const timeStr = state.settings.event_time || '17:00';
     const [y, m, d] = dateStr.split('-').map(Number);
     const [hh, mm] = timeStr.split(':').map(Number);
-    const target = new Date(y, (m || 1) - 1, d || 1, hh || 16, mm || 0, 0);
+    const target = new Date(y, (m || 1) - 1, d || 1, hh || 17, mm || 0, 0);
     const diff = target.getTime() - Date.now();
 
     const caption = $('#countdown-caption');
@@ -939,7 +939,7 @@ function renderAdminSharePreview() {
   const inviteUrl = `${window.location.origin}/`;
   const text = `✨ ¡Te invitamos al Baby Shower de ${s.baby_name || 'Vicente Ignacio Olave Alzamora'}! 🧸☁️\n\n📅 ${formatDateSpanish(
     s.event_date
-  )} · ${s.event_time || '16:30'} hrs\n📍 ${s.event_location_name || ''}${
+  )} · ${s.event_time || '17:00'} hrs\n📍 ${s.event_location_name || ''}${
     s.event_address ? ` — ${s.event_address}` : ''
   }${s.parking_note ? `\n🅿️ ${s.parking_note}` : ''}\n\nAbre tu invitación interactiva, confirma tu asistencia y elige un regalo disponible en tiempo real aquí:\n${inviteUrl}`;
   const preview = $('#admin-share-preview');

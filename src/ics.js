@@ -5,9 +5,9 @@
 
 export function buildCalendarIcs(settings) {
   const dateStr = (settings.event_date || '2027-01-09').replace(/-/g, '');
-  const timeParts = (settings.event_time || '16:30').split(':');
-  const hh = String(Number(timeParts[0] || 16)).padStart(2, '0');
-  const mm = String(Number(timeParts[1] || 30)).padStart(2, '0');
+  const timeParts = (settings.event_time || '17:00').split(':');
+  const hh = String(Number(timeParts[0] || 17)).padStart(2, '0');
+  const mm = String(Number(timeParts[1] || 0)).padStart(2, '0');
   const endHour = String((Number(hh) + 3) % 24).padStart(2, '0');
 
   const dtStart = `${dateStr}T${hh}${mm}00`;
