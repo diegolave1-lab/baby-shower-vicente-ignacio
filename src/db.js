@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS = {
   admin_whatsapp: ''
 };
 
-const CATALOG_VERSION = 'v2_custom_13_gifts';
+const CATALOG_VERSION = 'v2_custom_14_gifts';
 
 const INITIAL_GIFTS = [
   {
@@ -166,6 +166,16 @@ const INITIAL_GIFTS = [
     price_range: '',
     reference_url: 'https://www.falabella.com/falabella-cl/product/154299642/pack-18-piezas-0-3-meses/154299643',
     priority: 'alta'
+  },
+  {
+    name: 'Peluche de Apego Sensorial Algodón Zimba',
+    category: 'Estimulación',
+    description: 'Peluche de apego sensorial de algodón en tono azul con texturas suaves para acompañar y estimular al recién nacido.',
+    suggested_brand: 'Lubabycas · Falabella',
+    price_range: '',
+    reference_url:
+      'https://www.falabella.com/falabella-cl/product/127925934/Peluche-De-Apego-Sensorial-Algodon-Zimba-Lubabycas/127925935',
+    priority: 'normal'
   }
 ];
 
@@ -254,7 +264,7 @@ export function initDatabase() {
     insertSetting.run('admin_password_hash', hashPassword(initialPassword));
   }
 
-  // Migración única hacia la lista personalizada de 10 regalos y dirección Sala de Eventos
+  // Migración hacia la lista personalizada y dirección Sala de Eventos (sin borrar reservas si ya está en v2)
   const currentCatalog = db.prepare("SELECT value FROM settings WHERE key = 'catalog_version'").get();
   if (currentCatalog?.value !== CATALOG_VERSION) {
     const insertGift = db.prepare(`
@@ -263,19 +273,44 @@ export function initDatabase() {
     `);
     db.exec('BEGIN IMMEDIATE');
     try {
-      db.prepare('DELETE FROM gifts').run();
-      INITIAL_GIFTS.forEach((gift, index) => {
-        insertGift.run(
-          gift.name,
-          gift.category,
-          gift.description,
-          gift.suggested_brand,
-          gift.price_range,
-          gift.reference_url,
-          gift.priority,
-          index + 1
+      const isAlreadyV2 = Boolean(currentCatalog?.value && currentCatalog.value.startsWith('v2_'));
+      if (!isAlreadyV2) {
+        db.prepare('DELETE FROM gifts').run();
+        INITIAL_GIFTS.forEach((gift, index) => {
+          insertGift.run(
+            gift.name,
+            gift.category,
+            gift.description,
+            gift.suggested_brand,
+            gift.price_range,
+            gift.reference_url,
+            gift.priority,
+            index + 1
+          );
+        });
+      } else {
+        const existingUrls = new Set(
+          db
+            .prepare('SELECT reference_url FROM gifts')
+            .all()
+            .map((r) => String(r.reference_url || '').trim())
         );
-      });
+        let nextOrder = Number(db.prepare('SELECT COALESCE(MAX(sort_order), 0) as m FROM gifts').get().m || 0);
+        for (const gift of INITIAL_GIFTS) {
+          if (gift.reference_url && existingUrls.has(gift.reference_url)) continue;
+          nextOrder += 1;
+          insertGift.run(
+            gift.name,
+            gift.category,
+            gift.description,
+            gift.suggested_brand,
+            gift.price_range,
+            gift.reference_url,
+            gift.priority,
+            nextOrder
+          );
+        }
+      }
 
       const oldAddr = db.prepare("SELECT value FROM settings WHERE key = 'event_address'").get();
       if (!oldAddr || oldAddr.value === 'Depto. 301, Torre 30 · Providencia') {
