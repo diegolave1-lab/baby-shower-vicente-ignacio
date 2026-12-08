@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS = {
   admin_whatsapp: ''
 };
 
-const CATALOG_VERSION = 'v2_custom_14_gifts';
+const CATALOG_VERSION = 'v2_custom_15_gifts';
 
 const INITIAL_GIFTS = [
   {
@@ -176,6 +176,16 @@ const INITIAL_GIFTS = [
     reference_url:
       'https://www.falabella.com/falabella-cl/product/127925934/Peluche-De-Apego-Sensorial-Algodon-Zimba-Lubabycas/127925935',
     priority: 'normal'
+  },
+  {
+    name: 'Gimnasio Didáctico Gatito',
+    category: 'Estimulación',
+    description:
+      'Gimnasio didáctico 2 en 1 con manta acolchada hipoalergénica, arcos flexibles desmontables y juguetes sensoriales (mordillo, sonajero y espejo).',
+    suggested_brand: 'Carestino',
+    price_range: '',
+    reference_url: 'https://www.carestino.cl/producto/gimnasio-didactico-carestino-gatito/',
+    priority: 'alta'
   }
 ];
 
