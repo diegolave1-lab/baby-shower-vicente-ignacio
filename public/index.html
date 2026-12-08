@@ -155,6 +155,16 @@
                   <circle cx="166" cy="138" r="3.6" fill="#3b7bab"/>
                 </g>
                 <path d="M84 210c-20 0-36-13-36-28 0-14 11-26 26-28 7-12 20-19 36-19 9 0 16 2 24 6 8-4 19-6 31-6 13 0 25 3 34 9 7-3 14-5 22-5 16 0 30 9 35 20 15 2 27 14 27 27 0 15-15 24-33 24H84z" fill="#ffffff" stroke="#b5d8f0" stroke-width="2.2"/>
+                <text
+                  x="166"
+                  y="190"
+                  text-anchor="middle"
+                  font-family="'Cormorant Garamond', Georgia, serif"
+                  font-size="28"
+                  font-weight="700"
+                  letter-spacing="0.05em"
+                  fill="#2c6f9e"
+                >Vicente</text>
               </svg>
             </button>
 
@@ -202,22 +212,23 @@
 
             <!-- Detalles del evento -->
             <div class="event-details-grid">
-              <div class="detail-item">
-                <div class="detail-label">Cuándo</div>
-                <div class="detail-value" id="event-date-formatted">Sábado, 9 de enero de 2027</div>
-                <div class="detail-sub" id="event-time-formatted">A partir de las 17:00 hrs</div>
+              <div class="detail-item detail-item--featured">
+                <div class="detail-label">📅 Cuándo</div>
+                <div class="detail-date-hero" id="event-date-formatted">Sábado, 9 de enero de 2027</div>
+                <div class="detail-time-pill" id="event-time-formatted">🕔 A partir de las 17:00 hrs</div>
               </div>
 
               <div class="detail-item">
-                <div class="detail-label">Dónde</div>
+                <div class="detail-label">📍 Dónde</div>
                 <div class="detail-value" data-bind="event_location_name">Francisco Puelma N°26, Providencia</div>
                 <div class="detail-sub" data-bind="event_address">Sala de Eventos</div>
               </div>
 
               <div class="detail-item">
-                <div class="detail-label">Detalles</div>
-                <div class="detail-value" data-bind="dress_code">Cómodo · Tonos suaves</div>
-                <div class="detail-sub" data-bind="rsvp_deadline">Confirma tu asistencia abajo</div>
+                <div class="detail-label">🎁 Detalles</div>
+                <p class="detail-note-text" data-bind="gift_details_note">
+                  La lista de regalos es solo una sugerencia, también puedes regalar otra cosa si lo prefieres. Si eliges algo de la lista, selecciónalo para eliminarlo para el resto.
+                </p>
               </div>
             </div>
 
@@ -295,19 +306,6 @@
                   <input type="radio" name="attending" value="no" />
                   <span>No podré asistir</span>
                 </label>
-              </div>
-            </div>
-
-            <div id="rsvp-attending-extra">
-              <div class="field">
-                <label for="rsvp-dietary">Restricción alimentaria (opcional)</label>
-                <input
-                  id="rsvp-dietary"
-                  name="dietaryNotes"
-                  type="text"
-                  class="input"
-                  placeholder="Ej: vegetariano, sin gluten..."
-                />
               </div>
             </div>
 
@@ -579,7 +577,7 @@
                 <tr>
                   <th>Invitado</th>
                   <th>Asiste</th>
-                  <th>Notas / Mensaje</th>
+                  <th>Mensaje</th>
                   <th>Acción</th>
                 </tr>
               </thead>
@@ -626,15 +624,9 @@
                 </div>
               </div>
 
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="set-parents">Firma de los papás / familia</label>
-                  <input id="set-parents" name="parents_names" type="text" class="input" />
-                </div>
-                <div class="field">
-                  <label for="set-dress">Vestimenta / Nota breve</label>
-                  <input id="set-dress" name="dress_code" type="text" class="input" />
-                </div>
+              <div class="field">
+                <label for="set-parents">Firma de los papás / familia</label>
+                <input id="set-parents" name="parents_names" type="text" class="input" />
               </div>
 
               <div class="form-grid-2">
@@ -664,15 +656,14 @@
                 <input id="set-parking" name="parking_note" type="text" class="input" placeholder="Ej: Entrada al estacionamiento por..." />
               </div>
 
-              <div class="form-grid-2">
-                <div class="field">
-                  <label for="set-maps">Enlace de Google Maps</label>
-                  <input id="set-maps" name="event_maps_url" type="url" class="input" placeholder="https://maps.google.com/..." />
-                </div>
-                <div class="field">
-                  <label for="set-rsvp-deadline">Nota sobre confirmación</label>
-                  <input id="set-rsvp-deadline" name="rsvp_deadline" type="text" class="input" />
-                </div>
+              <div class="field">
+                <label for="set-maps">Enlace de Google Maps</label>
+                <input id="set-maps" name="event_maps_url" type="url" class="input" placeholder="https://maps.google.com/..." />
+              </div>
+
+              <div class="field">
+                <label for="set-gift-details">Texto de Detalles (sugerencia de regalos)</label>
+                <textarea id="set-gift-details" name="gift_details_note" class="textarea"></textarea>
               </div>
 
               <div class="field">

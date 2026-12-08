@@ -32,6 +32,8 @@ const DEFAULT_SETTINGS = {
   event_maps_url: 'https://www.google.com/maps/search/?api=1&query=Francisco+Puelma+26,+Providencia,+Santiago,+Chile',
   welcome_message:
     'Una pequeña estrella está por iluminar nuestras vidas. Queremos compartir contigo la alegría de esperar a nuestro amado Vicente Ignacio en una tarde llena de cariño, risas y buenos deseos.',
+  gift_details_note:
+    'La lista de regalos es solo una sugerencia, también puedes regalar otra cosa si lo prefieres. Si eliges algo de la lista, selecciónalo para eliminarlo para el resto.',
   dress_code: 'Cómodo · Tonos suaves opcionales',
   rsvp_deadline: 'Por favor confirmar antes del evento',
   max_gifts_per_rut: '1',
@@ -40,7 +42,7 @@ const DEFAULT_SETTINGS = {
   admin_whatsapp: ''
 };
 
-const CATALOG_VERSION = 'v2_custom_20_gifts';
+const CATALOG_VERSION = 'v2_custom_20_gifts_ui2';
 
 const INITIAL_GIFTS = [
   {
@@ -389,6 +391,11 @@ export function initDatabase() {
       ).run(DEFAULT_SETTINGS.parking_note);
 
       db.prepare(
+        `INSERT INTO settings (key, value) VALUES ('gift_details_note', ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      ).run(DEFAULT_SETTINGS.gift_details_note);
+
+      db.prepare(
         `INSERT INTO settings (key, value) VALUES ('catalog_version', ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value`
       ).run(CATALOG_VERSION);
@@ -667,7 +674,6 @@ export function upsertRsvp({ guestName, attending, companions, dietaryNotes, mes
     const title = existing ? `RSVP actualizado: ${cleanName}` : `${statusLabel}: ${cleanName}`;
     const bodyParts = [
       attending === 'yes' ? 'Estado: Sí asiste' : 'Estado: No podrá asistir',
-      dietaryNotes ? `Nota / Alergias: ${dietaryNotes}` : null,
       message ? `Mensaje para Vicente: “${message}”` : null
     ].filter(Boolean);
 

@@ -211,7 +211,7 @@ function applySettingsToDom(settings) {
   if (dateEl) dateEl.textContent = formatDateSpanish(settings.event_date);
 
   const timeEl = $('#event-time-formatted');
-  if (timeEl) timeEl.textContent = settings.event_time ? `A partir de las ${settings.event_time} hrs` : 'Hora por confirmar';
+  if (timeEl) timeEl.textContent = settings.event_time ? `🕔 A partir de las ${settings.event_time} hrs` : 'Hora por confirmar';
 
   const mapsBtn = $('#btn-open-maps');
   if (mapsBtn) {
@@ -612,7 +612,6 @@ async function handleRsvpSubmit(ev) {
   ev.preventDefault();
   const guestName = $('#rsvp-name').value.trim();
   const attending = document.querySelector('input[name="attending"]:checked')?.value || 'yes';
-  const dietaryNotes = $('#rsvp-dietary').value.trim();
   const message = $('#rsvp-message').value.trim();
   const feedback = $('#rsvp-feedback');
   const submitBtn = $('#rsvp-submit-btn');
@@ -634,7 +633,6 @@ async function handleRsvpSubmit(ev) {
       body: JSON.stringify({
         guestName,
         attending,
-        dietaryNotes,
         message
       })
     });
@@ -922,8 +920,7 @@ function renderAdminRsvpsTable() {
             </span>
           </td>
           <td>
-            ${r.dietary_notes ? `<div style="font-size: 12.5px;"><strong>Nota:</strong> ${escapeHtml(r.dietary_notes)}</div>` : ''}
-            ${r.message ? `<div style="font-size: 12.5px; font-style: italic;">“${escapeHtml(r.message)}”</div>` : ''}
+            ${r.message ? `<div style="font-size: 12.5px; font-style: italic;">“${escapeHtml(r.message)}”</div>` : '<span style="color: var(--ink-400);">—</span>'}
           </td>
           <td>
             <button type="button" class="btn btn-danger btn-sm" data-delete-rsvp="${r.id}">Borrar</button>
@@ -939,7 +936,7 @@ function renderAdminSharePreview() {
   const inviteUrl = `${window.location.origin}/`;
   const text = `✨ ¡Te invitamos al Baby Shower de ${s.baby_name || 'Vicente Ignacio Olave Alzamora'}! 🧸☁️\n\n📅 ${formatDateSpanish(
     s.event_date
-  )} · ${s.event_time || '17:00'} hrs\n📍 ${s.event_location_name || ''}${
+  )} · A partir de las ${s.event_time || '17:00'} hrs\n📍 ${s.event_location_name || ''}${
     s.event_address ? ` — ${s.event_address}` : ''
   }${s.parking_note ? `\n🅿️ ${s.parking_note}` : ''}\n\nAbre tu invitación interactiva, confirma tu asistencia y elige un regalo disponible en tiempo real aquí:\n${inviteUrl}`;
   const preview = $('#admin-share-preview');
@@ -1063,13 +1060,7 @@ function bindEvents() {
   // Compartir invitación
   $('#btn-share-invite').addEventListener('click', handleShareInvitation);
 
-  // RSVP radio toggle
-  $$('input[name="attending"]').forEach((radio) => {
-    radio.addEventListener('change', () => {
-      const val = document.querySelector('input[name="attending"]:checked')?.value;
-      $('#rsvp-attending-extra').classList.toggle('hidden', val === 'no');
-    });
-  });
+  // RSVP
   $('#rsvp-form').addEventListener('submit', handleRsvpSubmit);
 
   // Filtros de lista de regalos

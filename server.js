@@ -513,11 +513,10 @@ const server = http.createServer(async (req, res) => {
       if (method === 'GET' && pathname === '/api/admin/export/rsvps.csv') {
         const rsvps = getAllRsvps();
         const csv = buildCsv(
-          ['Nombre Invitado', 'Asiste', 'Notas / Alergias', 'Mensaje', 'Fecha'],
+          ['Nombre Invitado', 'Asiste', 'Mensaje', 'Fecha'],
           rsvps.map((r) => [
             r.guest_name,
             r.attending === 'yes' ? 'Sí' : 'No',
-            r.dietary_notes || '',
             r.message || '',
             r.updated_at || r.created_at
           ])
